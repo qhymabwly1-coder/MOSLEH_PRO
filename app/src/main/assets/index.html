@@ -940,4 +940,124 @@ function openAdvance() {
       <select id="advParty">${growers.map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}</select>
     </div>
     <div class="form-group"><label>مبلغ السلفة (ر.ي) *</label><input type="number" class="input" id="advAmount" placeholder="0"></div>
-    <div class="form-group"><label>التاريخ</label><input type
+    <div class="form-group"><label>التاريخ</label><input type="date" class="input" id="advDate" value="${todayISO()}"></div>
+    <button class="btn btn-primary" onclick="saveAdvance()">حفظ السلفة</button>
+  `);
+}
+
+function saveAdvance() {
+  if (!hasCoreAccounts() || !accountsMap['1200']) return toast('شجرة الحسابات غير جاهزة');
+  const growerId = Number(document.getElementById('advParty').value);
+  const amount = toMinor(document.getElementById('advAmount').value);
+  const date = document.getElementById('advDate').value || todayISO();
+  if (!growerId || amount <= 0) return toast('أدخل مبلغاً صحيحاً');
+  const no = genNo('ADV');
+  const jeNo = genNo('JE');
+  const fyId = currentFY ? currentFY.id : null;
+  const desc = 'سلفة رعوي ' + no;
+  const res = dbTx([
+    { sql: `INSERT INTO grower_advances (advance_no, grower_id, advance_date, amount_minor, status, fiscal_year_id) VALUES (?,?,?,?,'open',?)`, params: [no, growerId, date, amount, fyId] },
+    { sql: `INSERT INTO journal_entries (entry_no, entry_date, source_type, source_id, description, status, fiscal_year_id) VALUES (?,?,'advance',?,?,'posted',?)`, params: [jeNo, date, '$REF_0', desc, fyId] },
+    { sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,?,?,?,0)`, params: ['$REF_1', accountsMap['1200'], growerId, desc, amount] },
+    { sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,NULL,?,0,?)`, params: ['$REF_1', accountsMap['1000'], desc, amount] }
+  ]);
+  if (!res.ok) return toast('فشل الحفظ: ' + res.error);
+  closeModal();
+  toast('تم تسجيل السلفة ' + no);
+  loadDashboard();
+}
+
+function saveSettings() {
+  const rate = parseFloat(document.getElementById('setCommRate').value) || 0;
+  const unit = document.getElementById('setUnit').value.trim() || 'جِربة';
+  dbExec("UPDATE commission_settings SET default_rate = ?, updated_at = datetime('now') WHERE id = 1", [rate]);
+  dbExec("INSERT OR REPLACE INTO app_settings (key, value, value_type) VALUES ('default_unit', ?, 'text')", [unit]);
+  defaultCommRate = rate;
+  defaultUnit = unit;
+  toast('تم حفظ الإعدادات');
+}
+
+function loadMoreScreen() {
+  const fyRes = dbQuery('SELECT * FROM fiscal_years ORDER BY id DESC');
+  const box = document.getElementById('fiscalYearsList');
+  if (fyRes.ok && fyRes.rows.length) {
+    box.innerHTML = fyRes.rows.map(fy => `
+      <div class="list-item">
+        <div>
+          <div class="title">سنة ${esc(fy.year_label)} <span class="badge ${fy.status}">${fy.status === 'open' ? 'مفتوحة' : 'مغلقة'}</span></div>
+          <div class="sub">${esc(fy.start_date)} إلى ${esc(fy.end_date)}</div>
+        </div>
+        <div class="amt neutral">${fy.is_current ? 'النشطة' : ''}</div>
+      </div>
+    `).join('');
+  }
+  if (hasBridge()) {
+    try {
+      const info = JSON.parse(window.MoslehDB.getDbInfo());
+      if (info.ok) {
+        document.getElementById('dbInfoBox').innerHTML =
+          `إصدار المخطط: <strong>v${info.schemaVersion}</strong><br>` +
+          `محرك SQLite: <strong>${info.sqliteVersion}</strong><br>` +
+          `حجم الملف: <strong>${(info.sizeBytes / 1024).toFixed(1)} KB</strong>`;
+      }
+    } catch (e) {}
+  }
+}
+
+function confirmCloseFiscalYear() {
+  if (!currentFY) return toast('لا توجد سنة مالية نشطة');
+  const nextYear = String(Number(currentFY.year_label) + 1);
+  openModal('تأكيد الإقفال السنوي', `
+    <p style="font-size:14px;line-height:1.7;margin-top:0">
+      هل تريد إقفال سنة <strong>${esc(currentFY.year_label)}</strong> وترحيل إيراد الصلحة إلى الأرباح المدورة، ثم فتح سنة <strong>${esc(nextYear)}</strong>؟
+    </p>
+    <div class="row-2">
+      <button class="btn btn-gold" onclick="executeCloseFiscalYear('${nextYear}')">نعم، إقفال السنة</button>
+      <button class="btn btn-outline" onclick="closeModal()">إلغاء</button>
+    </div>
+  `);
+}
+
+function executeCloseFiscalYear(nextYear) {
+  closeModal();
+  const commRes = dbQuery(`
+    SELECT COALESCE(SUM(jl.credit_minor - jl.debit_minor), 0) AS net_comm
+    FROM journal_lines jl
+    JOIN journal_entries je ON je.id = jl.journal_entry_id
+    WHERE je.fiscal_year_id = ? AND je.status = 'posted' AND jl.account_id = ?
+  `, [currentFY.id, accountsMap['4000']]);
+  const netComm = commRes.ok && commRes.rows.length ? commRes.rows[0].net_comm : 0;
+
+  const stmts = [
+    { sql: `UPDATE fiscal_years SET status='closed', is_current=0, closed_at=datetime('now') WHERE id = ?`, params: [currentFY.id] },
+    { sql: `INSERT INTO fiscal_years (year_label, start_date, end_date, status, is_current) VALUES (?,?,?,'open',1)`, params: [nextYear, nextYear + '-01-01', nextYear + '-12-31'] }
+  ];
+  if (netComm > 0 && accountsMap['3100']) {
+    const closeNo = genNo('CLS');
+    stmts.push({
+      sql: `INSERT INTO journal_entries (entry_no, entry_date, source_type, source_id, description, status, fiscal_year_id)
+            VALUES (?,?,'fiscal_close',?,?,'posted',?)`,
+      params: [closeNo, todayISO(), currentFY.id, 'قيد إقفال إيراد الصلحة سنة ' + currentFY.year_label, currentFY.id]
+    });
+    stmts.push({
+      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,NULL,?,?,0)`,
+      params: ['$REF_2', accountsMap['4000'], 'إقفال إيراد الصلحة', netComm]
+    });
+    stmts.push({
+      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,NULL,?,0,?)`,
+      params: ['$REF_2', accountsMap['3100'], 'ترحيل للأرباح المدورة', netComm]
+    });
+  }
+
+  const res = dbTx(stmts);
+  if (!res.ok) return toast('تعذر الإقفال: ' + res.error);
+  loadSystemMetadata();
+  loadMoreScreen();
+  loadDashboard();
+  toast('تم إقفال السنة وفتح سنة ' + nextYear);
+}
+
+initApp();
+</script>
+</body>
+</html>
