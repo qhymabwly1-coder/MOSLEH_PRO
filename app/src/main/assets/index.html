@@ -1,99 +1,943 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#102c25">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>المصلح برو | MOSLEH PRO</title>
 <style>
-:root{--bg:#f4f6f2;--green:#123b30;--green2:#1b5947;--gold:#c69b4a;--ink:#17251f;--muted:#718078;--card:#fff;--line:#e7ece7}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Tahoma,Arial,sans-serif;color:var(--ink)}
-header{background:linear-gradient(135deg,#102c25,#1b5947);color:white;padding:23px 18px 25px;border-radius:0 0 25px 25px;box-shadow:0 5px 18px #102c2525}
-.top{display:flex;justify-content:space-between;align-items:center}.brand{display:flex;align-items:center;gap:11px}.logo{width:47px;height:47px;border:1px solid #c69b4a;border-radius:15px;display:grid;place-items:center;color:#e7c77f;font-size:24px;background:#ffffff12}
-h1{font-size:20px;margin:0 0 5px}.sub{font-size:12px;color:#d1ded7}.pill{font-size:11px;border:1px solid #ffffff40;border-radius:30px;padding:7px 10px;color:#e9d29f}
-main{padding:17px 15px 100px;max-width:720px;margin:auto}.welcome{font-size:14px;font-weight:bold;margin:3px 2px 14px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:20px}.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px}.stat small{color:var(--muted);font-size:11px}.stat strong{display:block;font-size:20px;margin-top:8px;color:var(--green)}
-.section-title{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 11px;font-weight:bold;font-size:15px}.section-title span{color:var(--gold);font-size:11px;font-weight:normal}
-.menu{display:grid;grid-template-columns:repeat(2,1fr);gap:11px}.tile{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:15px 13px;min-height:108px;text-align:right;box-shadow:0 3px 12px #163c2c08;cursor:pointer;color:var(--ink)}.tile:active{transform:scale(.985)}.ico{width:39px;height:39px;border-radius:12px;background:#edf4ef;color:var(--green2);display:grid;place-items:center;font-size:20px;margin-bottom:10px}.tile b{display:block;font-size:13px}.tile small{display:block;color:var(--muted);font-size:10px;margin-top:5px;line-height:1.6}
-.page{display:none}.page.active{display:block}.back{border:0;background:#e7efe9;color:var(--green);border-radius:12px;padding:10px 13px;font-weight:bold;margin-bottom:15px}.panel{background:white;border:1px solid var(--line);border-radius:17px;padding:16px;margin:10px 0}.panel h3{margin:0 0 8px;font-size:15px}.panel p{color:var(--muted);font-size:12px;line-height:1.8;margin:0}.field{margin:12px 0}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:7px}.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:13px;font:inherit;background:#fbfcfa;color:var(--ink)}.primary{background:var(--green2);color:white;border:0;border-radius:12px;padding:13px 18px;font:inherit;width:100%;font-weight:bold}.notice{background:#fff7e8;border:1px solid #f0dfbd;color:#765b2a;padding:12px;border-radius:13px;font-size:11px;line-height:1.8}
-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:9px 5px calc(9px + env(safe-area-inset-bottom));z-index:5}nav button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 12px}nav button strong{font-size:19px;font-weight:normal}nav button.selected{color:var(--green2);font-weight:bold}
-footer{text-align:center;color:#98a49d;font-size:10px;margin:20px 0 0}
-@media(min-width:560px){.menu{grid-template-columns:repeat(3,1fr)}.stats{grid-template-columns:repeat(4,1fr)}}
+  :root {
+    --emerald: #0A4D34;
+    --emerald-dark: #063523;
+    --gold: #D4AF37;
+    --gold-light: #F3E5AB;
+    --gold-dark: #B08D26;
+    --ivory: #FBF9F5;
+    --card: #FFFFFF;
+    --text: #1B2A24;
+    --muted: #5C6F66;
+    --border: #E5E0D5;
+    --danger: #B3261E;
+    --success: #0E7A4D;
+    --radius: 16px;
+    --shadow: 0 4px 14px rgba(10, 77, 52, 0.08);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 0 0 84px 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
+    background: var(--ivory); color: var(--text); direction: rtl;
+  }
+  button, input, select, textarea { font-family: inherit; }
+
+  .topbar {
+    background: linear-gradient(135deg, var(--emerald-dark), var(--emerald));
+    color: #fff; padding: 16px 16px 46px 16px; position: relative;
+  }
+  .topbar-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-icon {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: rgba(212,175,55,0.16); border: 1.5px solid var(--gold);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; color: var(--gold); font-weight: bold;
+  }
+  .brand h1 { margin: 0; font-size: 19px; }
+  .brand small { display: block; color: var(--gold-light); font-size: 11px; opacity: 0.9; }
+  .year-badge {
+    background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+    color: #1A1405; padding: 6px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+  .status-line {
+    margin-top: 8px; font-size: 11px; color: #CBE4D8;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #36D399; display: inline-block; }
+
+  .hero-wrap { padding: 0 14px; margin-top: -34px; position: relative; z-index: 2; }
+  .hero-card {
+    background: linear-gradient(145deg, var(--emerald), var(--emerald-dark));
+    border: 1.5px solid var(--gold); border-radius: 20px; padding: 16px;
+    color: #fff; box-shadow: 0 10px 24px rgba(6,53,35,0.22); text-align: center;
+  }
+  .hero-label { font-size: 12px; color: #D4E8DF; margin-bottom: 4px; }
+  .hero-amount { font-size: 28px; font-weight: 800; color: #fff; }
+  .hero-pill {
+    display: inline-block; margin: 8px auto 12px auto;
+    background: rgba(212,175,55,0.2); border: 1px solid var(--gold);
+    color: var(--gold-light); padding: 5px 14px; border-radius: 999px;
+    font-size: 13px; font-weight: 700;
+  }
+  .hero-split {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    border-top: 1px solid rgba(255,255,255,0.14); padding-top: 12px;
+  }
+  .hero-stat small { display: block; font-size: 11px; color: #CBE4D8; margin-bottom: 2px; }
+  .hero-stat strong { font-size: 15px; color: #fff; }
+  .hero-stat.due-in strong { color: #7CF5B8; }
+  .hero-stat.due-out strong { color: #FFD27D; }
+
+  .screen { display: none !important; padding: 14px; }
+  .screen.active { display: block !important; }
+  .section-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin: 14px 2px 10px 2px;
+  }
+  .section-head h2 { margin: 0; font-size: 15px; color: var(--emerald-dark); }
+  .link-btn {
+    background: none; border: none; color: var(--emerald);
+    font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px;
+  }
+
+  .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .quick-btn {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 12px; text-align: center; box-shadow: var(--shadow); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .quick-btn:active { transform: scale(0.97); }
+  .quick-btn .ico {
+    width: 44px; height: 44px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; background: #F4EFE2; color: var(--emerald);
+  }
+  .quick-btn span { font-size: 14px; font-weight: 700; color: var(--text); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); margin-bottom: 12px;
+  }
+  .list-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 12px 14px; margin-bottom: 8px; display: flex;
+    justify-content: space-between; align-items: center; gap: 10px;
+    box-shadow: 0 2px 6px rgba(10,77,52,0.04);
+  }
+  .list-item .title { font-weight: 700; font-size: 14px; color: var(--text); }
+  .list-item .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .amt { font-weight: 800; font-size: 14px; white-space: nowrap; }
+  .amt.in { color: var(--success); }
+  .amt.out { color: var(--danger); }
+  .amt.neutral { color: var(--emerald-dark); }
+
+  .form-group { margin-bottom: 12px; }
+  .form-group label {
+    display: block; font-size: 12px; font-weight: 700;
+    color: var(--emerald-dark); margin-bottom: 5px;
+  }
+  .input, select, textarea {
+    width: 100%; padding: 11px 12px; border: 1.5px solid var(--border);
+    border-radius: 12px; background: #fff; font-size: 14px; color: var(--text);
+  }
+  .input:focus, select:focus, textarea:focus { outline: none; border-color: var(--emerald); }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn {
+    width: 100%; padding: 13px; border: none; border-radius: 12px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--emerald), var(--emerald-dark)); color: #fff; }
+  .btn-gold { background: linear-gradient(135deg, var(--gold), var(--gold-dark)); color: #1A1405; }
+  .btn-outline { background: #fff; border: 1.5px solid var(--emerald); color: var(--emerald); }
+  .btn-sm { padding: 8px 12px; font-size: 12px; width: auto; }
+
+  .line-card {
+    background: #F8F6F0; border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px; margin-bottom: 10px;
+  }
+  .line-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px; font-size: 12px; font-weight: 700; color: var(--emerald);
+  }
+  .summary-box {
+    background: #EEF6F2; border: 1.5px solid var(--emerald);
+    border-radius: 12px; padding: 12px; margin: 12px 0;
+  }
+  .summary-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+  .summary-row.total {
+    border-top: 1px dashed var(--emerald); padding-top: 8px;
+    margin-top: 6px; margin-bottom: 0; font-size: 16px; font-weight: 800; color: var(--emerald-dark);
+  }
+
+  .pills { display: flex; gap: 8px; margin-bottom: 12px; overflow-x: auto; }
+  .pill {
+    padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+    background: #fff; font-size: 12px; font-weight: 700; color: var(--muted);
+    cursor: pointer; white-space: nowrap;
+  }
+  .pill.active { background: var(--emerald); color: #fff; border-color: var(--emerald); }
+
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 68px;
+    background: #fff; border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: 1fr 1fr 64px 1fr 1fr;
+    align-items: center; z-index: 50; box-shadow: 0 -4px 14px rgba(0,0,0,0.06);
+  }
+  .nav-item {
+    background: none; border: none; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 3px;
+    font-size: 11px; font-weight: 700; color: var(--muted); cursor: pointer; padding: 6px 0;
+  }
+  .nav-item.active { color: var(--emerald); }
+  .nav-item .n-ico { font-size: 20px; line-height: 1; }
+  .fab-wrap { display: flex; justify-content: center; }
+  .fab {
+    width: 54px; height: 54px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+    color: #1A1405; border: 3px solid #fff; font-size: 28px; font-weight: 700;
+    line-height: 1; margin-top: -26px; box-shadow: 0 6px 16px rgba(176,141,38,0.45); cursor: pointer;
+  }
+
+  .modal-bg {
+    display: none; position: fixed; inset: 0; background: rgba(6,53,35,0.55);
+    z-index: 100; align-items: flex-end; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--ivory); width: 100%; max-height: 88vh; overflow-y: auto;
+    border-radius: 22px 22px 0 0; padding: 18px 16px 26px 16px;
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+  .modal-head h3 { margin: 0; font-size: 16px; color: var(--emerald-dark); }
+  .toast {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+    background: var(--emerald-dark); color: #fff; padding: 10px 18px;
+    border-radius: 999px; font-size: 13px; font-weight: 700;
+    z-index: 200; display: none; box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+    border: 1px solid var(--gold); text-align: center; max-width: 90%;
+  }
+  .empty { text-align: center; color: var(--muted); padding: 24px 10px; font-size: 13px; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 10px; font-weight: 700; background: #EFECE3; color: var(--emerald-dark);
+  }
+  .badge.closed { background: #FDECEA; color: var(--danger); }
+  .badge.open { background: #E4F6EC; color: var(--success); }
 </style>
 </head>
 <body>
-<header>
- <div class="top">
-  <div class="brand"><div class="logo">⚖</div><div><h1>المصلح برو</h1><div class="sub">نظام المحاسبة الذكي وإدارة الأعمال المالية</div></div></div>
-  <div class="pill">يعمل محلياً</div>
- </div>
+
+<div id="toast" class="toast"></div>
+
+<header class="topbar" id="mainHeader">
+  <div class="topbar-row">
+    <div class="brand">
+      <div class="brand-icon">م</div>
+      <div>
+        <h1>المصلح برو</h1>
+        <small>نظام وساطة وحسابات زراعية</small>
+      </div>
+    </div>
+    <div class="year-badge" id="headerYear">سنة ----</div>
+  </div>
+  <div class="status-line">
+    <span class="dot"></span>
+    <span id="statusText">قاعدة بيانات محلية (أوفلاين)</span>
+  </div>
 </header>
-<main>
- <section id="home" class="page active">
-  <div class="welcome">مرحباً بك في نظام إدارة أعمال المصلح</div>
-  <div class="stats">
-   <div class="stat"><small>إجمالي الرعاة</small><strong>—</strong></div>
-   <div class="stat"><small>إجمالي المقوتين</small><strong>—</strong></div>
-   <div class="stat"><small>فواتير اليوم</small><strong>—</strong></div>
-   <div class="stat"><small>الصندوق</small><strong>—</strong></div>
-  </div>
-  <div class="section-title">القائمة الرئيسية <span>اختر القسم</span></div>
-  <div class="menu">
-   <button class="tile" onclick="openPage('invoice','فاتورة البيع')"><div class="ico">🧾</div><b>فاتورة بيع جديدة</b><small>فاتورة واحدة تربط الرعوي بالمقوت</small></button>
-   <button class="tile" onclick="openPage('growers','دفتر الرعاة')"><div class="ico">🌿</div><b>دفتر الرعاة</b><small>الحسابات والمستحقات والسلف</small></button>
-   <button class="tile" onclick="openPage('buyers','دفتر المقوتين')"><div class="ico">🤝</div><b>دفتر المقوتين</b><small>المشتريات والديون والتسديدات</small></button>
-   <button class="tile" onclick="openPage('receipt','سند قبض')"><div class="ico">📥</div><b>سند قبض</b><small>استلام مبالغ من المقوتين</small></button>
-   <button class="tile" onclick="openPage('payment','سند دفع')"><div class="ico">📤</div><b>سند دفع</b><small>صرف مستحقات الرعاة</small></button>
-   <button class="tile" onclick="openPage('cash','الصندوق')"><div class="ico">💰</div><b>الصندوق</b><small>حركة النقدية والأرصدة</small></button>
-   <button class="tile" onclick="openPage('reports','التقارير')"><div class="ico">📊</div><b>التقارير</b><small>كشوف الحساب والملخصات</small></button>
-   <button class="tile" onclick="openPage('messages','الرسائل والتواصل')"><div class="ico">💬</div><b>الرسائل والتواصل</b><small>مطالبات ورسائل جاهزة ومخصصة</small></button>
-   <button class="tile" onclick="openPage('backup','النسخ الاحتياطي')"><div class="ico">🛡️</div><b>النسخ الاحتياطي</b><small>اختيار مجلد الحفظ والاستعادة</small></button>
-   <button class="tile" onclick="openPage('settings','الإعدادات')"><div class="ico">⚙️</div><b>الإعدادات</b><small>بيانات المصلح والصلحة ومصاريف السوق</small></button>
-   <button class="tile" onclick="openPage('license','التفعيل والترخيص')"><div class="ico">🔐</div><b>التفعيل والترخيص</b><small>رقم الهاتف، جهازان، دائم أو سنوي</small></button>
-  </div>
-  <footer>MOSLEH PRO — النسخة التأسيسية قيد التطوير</footer>
- </section>
 
- <section id="invoice" class="page">
-  <button class="back" onclick="showHome()">→ العودة للقائمة</button>
-  <h2>فاتورة بيع جديدة</h2>
-  <div class="notice">نموذج الواجهة الأولي. ترحيل القيد المزدوج وربط الحقول بقاعدة البيانات سيُفعّل في مرحلة الربط التالية.</div>
-  <div class="panel">
-   <div class="field"><label>اسم الرعوي</label><input placeholder="اختر الرعوي أو ابحث بالاسم"></div>
-   <div class="field"><label>تاريخ الفاتورة</label><input type="date"></div>
-   <div class="field"><label>بيان الصنف</label><input placeholder="اسم الصنف أو وصف البيع"></div>
-   <div class="field"><label>الكمية</label><input type="number" placeholder="مثال: 50"></div>
-   <div class="field"><label>سعر الوحدة</label><input type="number" placeholder="مثال: 150"></div>
-   <div class="field"><label>المقوت المشتري</label><input placeholder="اكتب حرفين للبحث عن المقوت"></div>
-   <button class="primary" onclick="alert('هذه واجهة أولية؛ لم يتم تفعيل الحفظ والترحيل بعد.')">حفظ الفاتورة (غير مفعّل بعد)</button>
+<div class="hero-wrap" id="heroWrap">
+  <div class="hero-card">
+    <div class="hero-label">رصيد الصندوق</div>
+    <div class="hero-amount" id="dashCash">0 ر.ي</div>
+    <div class="hero-pill">إيراد الصلحة: <span id="dashCommission">0</span> ر.ي</div>
+    <div class="hero-split">
+      <div class="hero-stat due-in">
+        <small>ذمم المقوتين (لك)</small>
+        <strong id="dashBuyersDue">0 ر.ي</strong>
+      </div>
+      <div class="hero-stat due-out">
+        <small>مستحقات الرعاة (عليك)</small>
+        <strong id="dashGrowersDue">0 ر.ي</strong>
+      </div>
+    </div>
   </div>
- </section>
+</div>
 
- <section id="growers" class="page"><button class="back" onclick="showHome()">→ العودة للقائمة</button><h2>دفتر الرعاة</h2><div class="panel"><h3>إدارة الرعاة</h3><p>إضافة رعوي، استيراد جهة اتصال، عرض المستحقات والسلف وكشف الحساب. سيتم ربط البيانات في مرحلة التطوير التالية.</p></div></section>
- <section id="buyers" class="page"><button class="back" onclick="showHome()">→ العودة للقائمة</button><h2>دفتر المقوتين</h2><div class="panel"><h3>إدارة المقوتين</h3><p>إضافة مقوت، اختيار من جهات الاتصال، كشف المشتريات، المديونية والدفعات المقدمة.</p></div></section>
- <section id="receipt" class="page"><button class="back" onclick="showHome()">→ العودة للقائمة</button><h2>سند قبض</h2><div class="panel"><div class="field"><label>المقوت</label><input placeholder="اختر المقوت"></div><div class="field"><label>المبلغ</label><input type="number" placeholder="المبلغ المستلم"></div><button class="primary" onclick="alert('الحفظ غير مفعّل في هذه النسخة.')">حفظ السند</button></div></section>
- <section id="payment" class="page"><button class="back" onclick="showHome()">→ العودة للقائمة</button><h2>سند دفع</h2><div class="panel"><div class="field"><label>الرعوي</label><input placeholder="اختر الرعوي"></div><div class="field"><label>المبلغ</label><input type="number" placeholder="المبلغ المدفوع"></div><button class="primary" onclick="alert('الحفظ غير مفعّل في هذه النسخة.')">حفظ السند</button></div></section>
- <section id="cash" class="page"><button class="back" onclick="showHome()">→ العودة للقائمة</button><h2>الصندوق</h2><div class="panel"><h3>حركة الصندوق</h3><p>سيظهر هنا رصيد الصندوق وحركات القبض والدفع بعد ربط القيود.</p></div></section>
- <section id="reports" class="page"><button class="back" onclick="showHome()">→ العودة للقائمة</button><h2>التقارير</h2><div class="panel"><h3>التقارير وكشوف الحساب</h3><p>سيتم بناء تقارير الرعاة والمقوتين والمبيعات والصلحات ومصاريف السوق بعد تثبيت قواعد الحساب.</p></div></section>
- <section id="messages" class="page"><button class="back" onclick="showHome()">→ العودة للقائمة</button><h2>الرسائل والتواصل</h2><div class="panel"><div class="field"><label>نوع الرسالة</label><select><option>مطالبة مقوت</option><option>إشعار مستحقات رعوي</option><option>تذكير بالسداد</option><option>رسالة مخصصة</option></select></div><div class="field"><label>نص الرسالة</label><textarea rows="4" placeholder="اكتب الرسالة أو عدّل النص الجاهز"></textarea></div><button class="primary" onclick="alert('سيتم ربط واتساب والرسائل في مرحلة التطوير التالية.')">متابعة الإرسال</button></div></section>
- <section id="backup" class="page"><button class="back" onclick="showHome()">→ العودة للقائمة</button><h2>النسخ الاحتياطي</h2><div class="panel"><h3>مكان حفظ النسخ</h3><p>سيتم تفعيل اختيار مجلد الهاتف والنسخ اليومي والاستعادة باستخدام صلاحيات أندرويد في مرحلة الربط.</p></div></section>
- <section id="settings" class="page"><button class="back" onclick="showHome()">→ العودة للقائمة</button><h2>الإعدادات</h2><div class="panel"><h3>بيانات المصلح</h3><p>اسم المنشأة، الهاتف، واتساب، الشعار، نسبة الصلحة، وطريقة احتساب مصاريف السوق.</p></div></section>
- <section id="license" class="page"><button class="back" onclick="showHome()">→ العودة للقائمة</button><h2>التفعيل والترخيص</h2>
-  <div class="notice">هذه شاشة تعريفية ضمن الحزمة. خادم التراخيص ورسائل OTP ورابط الدفع لم تُنشأ أو تُربط بعد؛ لا تدخل بيانات حقيقية هنا.</div>
-  <div class="panel"><h3>سياسة الترخيص المعتمدة</h3><p>التفعيل برقم الهاتف بعد التحقق من ملكيته، مع السماح بجهازين كحد أقصى لكل ترخيص.</p></div>
-  <div class="panel"><h3>أنواع الترخيص</h3><p>• ترخيص دائم: استخدام دون تاريخ انتهاء.<br>• ترخيص سنوي: صالح لمدة سنة ويجدد عند الاشتراك.</p></div>
-  <div class="panel"><h3>الفترة التجريبية</h3><p>300 عملية مالية مرحّلة مجانية. لا تُحسب معاينة الشاشات أو البحث أو فتح التقارير ضمن العمليات. تبقى بيانات المستخدم محفوظة عند انتهاء التجربة.</p></div>
-  <div class="panel"><h3>حماية البيانات</h3><p>دفاتر الرعاة والمقوتين والفواتير تبقى محلياً على الهاتف. خادم التراخيص مخصص لحالة الترخيص والأجهزة والتحقق فقط، وليس لحفظ الحسابات المحاسبية.</p></div>
- </section>
+<main id="screen-home" class="screen active">
+  <div class="section-head"><h2>الوصول السريع</h2></div>
+  <div class="quick-grid">
+    <button class="quick-btn" onclick="openNewInvoice()"><div class="ico">📄</div><span>فاتورة بيع جديدة</span></button>
+    <button class="quick-btn" onclick="openVoucher('receipt')"><div class="ico">📥</div><span>سند قبض (مقوت)</span></button>
+    <button class="quick-btn" onclick="openVoucher('payment')"><div class="ico">📤</div><span>سند صرف (رعوي)</span></button>
+    <button class="quick-btn" onclick="openAdvance()"><div class="ico">💰</div><span>سلفة رعوي</span></button>
+  </div>
+  <div class="section-head">
+    <h2>آخر العمليات</h2>
+    <button class="link-btn" onclick="switchTab('invoices')">عرض الفواتير</button>
+  </div>
+  <div id="recentActivity"></div>
 </main>
-<nav>
- <button class="selected" id="navhome" onclick="showHome()"><strong>⌂</strong>الرئيسية</button>
- <button onclick="openPage('invoice','فاتورة البيع')"><strong>＋</strong>فاتورة</button>
- <button onclick="openPage('reports','التقارير')"><strong>▤</strong>التقارير</button>
- <button onclick="openPage('settings','الإعدادات')"><strong>⚙</strong>الإعدادات</button>
+
+<section id="screen-invoices" class="screen">
+  <div class="section-head">
+    <h2>فواتير البيع</h2>
+    <button class="btn btn-gold btn-sm" onclick="openNewInvoice()">+ فاتورة جديدة</button>
+  </div>
+  <div class="form-group">
+    <input type="text" class="input" id="invoiceSearch" placeholder="بحث برقم الفاتورة أو اسم الرعوي..." oninput="loadInvoices(true)">
+  </div>
+  <div id="invoicesList"></div>
+  <button class="btn btn-outline" id="invoicesMoreBtn" style="display:none" onclick="loadInvoices(false)">تحميل المزيد</button>
+</section>
+
+<section id="screen-new-invoice" class="screen">
+  <div class="section-head">
+    <h2>فاتورة بيع جديدة (رعوي ← مقوتين)</h2>
+    <button class="link-btn" onclick="switchTab('home')">إلغاء</button>
+  </div>
+  <div class="card">
+    <div class="form-group">
+      <label>الرعوي (صاحب المحصول) *</label>
+      <select id="invGrower"></select>
+    </div>
+    <div class="row-2">
+      <div class="form-group"><label>التاريخ</label><input type="date" class="input" id="invDate"></div>
+      <div class="form-group"><label>نسبة الصلحة %</label><input type="number" step="0.1" class="input" id="invCommRate" value="0" oninput="recalcInvoice()"></div>
+    </div>
+    <div class="row-2">
+      <div class="form-group"><label>مصاريف السوق (ر.ي)</label><input type="number" class="input" id="invMarketExp" value="0" oninput="recalcInvoice()"></div>
+      <div class="form-group"><label>خصم سلفة رعوي (ر.ي)</label><input type="number" class="input" id="invAdvanceDed" value="0" oninput="recalcInvoice()"></div>
+    </div>
+  </div>
+  <div class="section-head">
+    <h2>المقوتون (سطور البيع الفعلي)</h2>
+    <button class="btn btn-outline btn-sm" onclick="addInvoiceLine()">+ إضافة مقوت</button>
+  </div>
+  <div id="invLinesContainer"></div>
+  <div class="summary-box">
+    <div class="summary-row"><span>إجمالي المبيعات</span><strong id="sumGross">0 ر.ي</strong></div>
+    <div class="summary-row"><span>إيراد الصلحة (العمولة)</span><strong id="sumComm">0 ر.ي</strong></div>
+    <div class="summary-row"><span>مصاريف السوق</span><strong id="sumExp">0 ر.ي</strong></div>
+    <div class="summary-row"><span>خصم السلفة</span><strong id="sumAdv">0 ر.ي</strong></div>
+    <div class="summary-row total"><span>صافي حق الرعوي</span><span id="sumNet">0 ر.ي</span></div>
+  </div>
+  <div class="form-group">
+    <label>ملاحظات (اختياري)</label>
+    <input type="text" class="input" id="invNotes" placeholder="أي ملاحظة على الفاتورة">
+  </div>
+  <button class="btn btn-primary" onclick="saveInvoice()">حفظ وترحيل الفاتورة والقيد</button>
+</section>
+
+<section id="screen-parties" class="screen">
+  <div class="section-head">
+    <h2>الحسابات (الرعاة والمقوتين)</h2>
+    <button class="btn btn-gold btn-sm" onclick="openAddParty()">+ طرف جديد</button>
+  </div>
+  <div class="pills">
+    <button class="pill active" id="pill-all" onclick="setPartyFilter('all')">الكل</button>
+    <button class="pill" id="pill-grower" onclick="setPartyFilter('grower')">الرعاة</button>
+    <button class="pill" id="pill-buyer" onclick="setPartyFilter('buyer')">المقوتين</button>
+  </div>
+  <div class="form-group">
+    <input type="text" class="input" id="partySearch" placeholder="بحث بالاسم أو الهاتف..." oninput="loadParties(true)">
+  </div>
+  <div id="partiesList"></div>
+  <button class="btn btn-outline" id="partiesMoreBtn" style="display:none" onclick="loadParties(false)">تحميل المزيد</button>
+</section>
+
+<section id="screen-more" class="screen">
+  <div class="section-head"><h2>الإعدادات والإقفال السنوي</h2></div>
+  <div class="card">
+    <div class="section-head" style="margin-top:0"><h2>إعدادات الصلحة والوحدة</h2></div>
+    <div class="row-2">
+      <div class="form-group"><label>نسبة الصلحة الافتراضية %</label><input type="number" step="0.1" class="input" id="setCommRate" value="0"></div>
+      <div class="form-group"><label>الوحدة الافتراضية</label><input type="text" class="input" id="setUnit" value="جِربة"></div>
+    </div>
+    <button class="btn btn-primary" onclick="saveSettings()">حفظ الإعدادات</button>
+  </div>
+  <div class="card">
+    <div class="section-head" style="margin-top:0"><h2>السنوات المالية والإقفال السنوي</h2></div>
+    <div id="fiscalYearsList"></div>
+    <button class="btn btn-gold" style="margin-top:10px" onclick="confirmCloseFiscalYear()">إقفال السنة الحالية وفتح سنة جديدة</button>
+  </div>
+  <div class="card">
+    <div class="section-head" style="margin-top:0"><h2>حالة قاعدة البيانات</h2></div>
+    <div id="dbInfoBox" class="sub" style="font-size:13px;line-height:1.8">جاري الفحص...</div>
+  </div>
+</section>
+
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">عنوان</h3>
+      <button class="link-btn" onclick="closeModal()">إغلاق ✕</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<nav class="bottom-nav">
+  <button class="nav-item active" id="nav-home" onclick="switchTab('home')"><span class="n-ico">⌂</span><span>الرئيسية</span></button>
+  <button class="nav-item" id="nav-invoices" onclick="switchTab('invoices')"><span class="n-ico">▤</span><span>الفواتير</span></button>
+  <div class="fab-wrap"><button class="fab" onclick="openQuickMenu()">+</button></div>
+  <button class="nav-item" id="nav-parties" onclick="switchTab('parties')"><span class="n-ico">◫</span><span>الحسابات</span></button>
+  <button class="nav-item" id="nav-more" onclick="switchTab('more')"><span class="n-ico">⋯</span><span>المزيد</span></button>
 </nav>
+
 <script>
-function openPage(id,title){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('selected'));window.scrollTo(0,0)}
-function showHome(){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById('home').classList.add('active');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('selected'));document.getElementById('navhome').classList.add('selected');window.scrollTo(0,0)}
-function goHomeFromAndroidBack(){if(!document.getElementById('home').classList.contains('active'))showHome();else alert('أنت في الصفحة الرئيسية.');}
-</script>
-</body></html>
+const PAGE_SIZE = 30;
+let activeTab = 'home';
+let currentFY = null;
+let accountsMap = {};
+let defaultCommRate = 0;
+let defaultUnit = 'جِربة';
+let partiesCache = [];
+let partyFilter = 'all';
+let partyOffset = 0;
+let invoiceOffset = 0;
+let invLineCounter = 0;
+
+const hasBridge = () => typeof window.MoslehDB !== 'undefined';
+
+function dbQuery(sql, params = []) {
+  if (!hasBridge()) return { ok: true, rows: [] };
+  try { return JSON.parse(window.MoslehDB.query(sql, JSON.stringify(params))); }
+  catch (e) { return { ok: false, error: e.message, rows: [] }; }
+}
+function dbExec(sql, params = []) {
+  if (!hasBridge()) return { ok: false, error: 'تشغيل خارج التطبيق' };
+  try { return JSON.parse(window.MoslehDB.execute(sql, JSON.stringify(params))); }
+  catch (e) { return { ok: false, error: e.message }; }
+}
+function dbTx(statements) {
+  if (!hasBridge()) return { ok: false, error: 'تشغيل خارج التطبيق' };
+  try { return JSON.parse(window.MoslehDB.runTransaction(JSON.stringify(statements))); }
+  catch (e) { return { ok: false, error: e.message }; }
+}
+
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const fmt = m => Math.round(Number(m || 0)).toLocaleString('en-US');
+const toMinor = v => { const n = parseFloat(v); return isNaN(n) || n < 0 ? 0 : Math.round(n); };
+const genNo = p => p + '-' + Date.now().toString().slice(-7) + Math.floor(Math.random() * 90 + 10);
+const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(window._toastT);
+  window._toastT = setTimeout(() => t.style.display = 'none', 2800);
+}
+function openModal(title, html) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = html;
+  document.getElementById('modalBg').classList.add('open');
+}
+function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
+
+function hasCoreAccounts() {
+  return !!(accountsMap['1000'] && accountsMap['1100'] && accountsMap['2000'] && accountsMap['4000']);
+}
+
+function initApp() {
+  if (!hasBridge()) {
+    document.getElementById('statusText').textContent = 'وضع المعاينة (افتح داخل تطبيق أندرويد)';
+  }
+  loadSystemMetadata();
+  loadDashboard();
+}
+
+function loadSystemMetadata() {
+  const accRes = dbQuery('SELECT id, account_code FROM accounting_accounts');
+  if (accRes.ok) {
+    accountsMap = {};
+    accRes.rows.forEach(r => accountsMap[r.account_code] = r.id);
+  }
+  const fyRes = dbQuery('SELECT * FROM fiscal_years WHERE is_current = 1 LIMIT 1');
+  if (fyRes.ok && fyRes.rows.length) {
+    currentFY = fyRes.rows[0];
+    document.getElementById('headerYear').textContent = 'سنة ' + currentFY.year_label;
+  } else {
+    document.getElementById('headerYear').textContent = 'سنة ' + new Date().getFullYear();
+  }
+  const commRes = dbQuery('SELECT default_rate FROM commission_settings WHERE id = 1');
+  if (commRes.ok && commRes.rows.length) defaultCommRate = Number(commRes.rows[0].default_rate || 0);
+  const unitRes = dbQuery("SELECT value FROM app_settings WHERE key = 'default_unit' LIMIT 1");
+  if (unitRes.ok && unitRes.rows.length && unitRes.rows[0].value) defaultUnit = unitRes.rows[0].value;
+  document.getElementById('setCommRate').value = defaultCommRate;
+  document.getElementById('setUnit').value = defaultUnit;
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + tab).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const nav = document.getElementById('nav-' + tab);
+  if (nav) nav.classList.add('active');
+
+  const isHome = tab === 'home';
+  document.getElementById('heroWrap').style.display = isHome ? 'block' : 'none';
+  document.getElementById('mainHeader').style.paddingBottom = isHome ? '46px' : '16px';
+
+  if (tab === 'home') loadDashboard();
+  if (tab === 'invoices') loadInvoices(true);
+  if (tab === 'parties') loadParties(true);
+  if (tab === 'more') loadMoreScreen();
+  window.scrollTo(0, 0);
+}
+
+window.goHomeFromAndroidBack = function() {
+  if (document.getElementById('modalBg').classList.contains('open')) return closeModal();
+  if (activeTab !== 'home') switchTab('home');
+  else if (hasBridge()) window.MoslehDB.exitApp();
+};
+
+function openQuickMenu() {
+  openModal('إضافة عملية سريعة', `
+    <div class="quick-grid">
+      <button class="quick-btn" onclick="closeModal();openNewInvoice()"><div class="ico">📄</div><span>فاتورة بيع</span></button>
+      <button class="quick-btn" onclick="closeModal();openVoucher('receipt')"><div class="ico">📥</div><span>سند قبض</span></button>
+      <button class="quick-btn" onclick="closeModal();openVoucher('payment')"><div class="ico">📤</div><span>سند صرف</span></button>
+      <button class="quick-btn" onclick="closeModal();openAddParty()"><div class="ico">👤</div><span>رعوي / مقوت</span></button>
+    </div>
+  `);
+}
+
+function loadDashboard() {
+  const fyId = currentFY ? currentFY.id : 0;
+  // الأرصدة الدائمة (1000, 1100, 2000) تُجمع من كل القيود المرحّلة؛ إيراد الصلحة (4000) للسنة النشطة فقط
+  const permRes = dbQuery(`
+    SELECT a.account_code,
+           COALESCE(SUM(CASE WHEN a.normal_side='debit' THEN jl.debit_minor - jl.credit_minor ELSE jl.credit_minor - jl.debit_minor END), 0) AS bal
+    FROM accounting_accounts a
+    JOIN journal_lines jl ON jl.account_id = a.id
+    JOIN journal_entries je ON je.id = jl.journal_entry_id
+    WHERE je.status = 'posted' AND a.account_code IN ('1000','1100','2000')
+    GROUP BY a.account_code
+  `);
+  const commRes = dbQuery(`
+    SELECT COALESCE(SUM(jl.credit_minor - jl.debit_minor), 0) AS bal
+    FROM journal_lines jl
+    JOIN journal_entries je ON je.id = jl.journal_entry_id
+    JOIN accounting_accounts a ON a.id = jl.account_id
+    WHERE je.status = 'posted' AND je.fiscal_year_id = ? AND a.account_code = '4000'
+  `, [fyId]);
+
+  let cash = 0, buyersDue = 0, growersDue = 0, comm = 0;
+  if (permRes.ok) {
+    permRes.rows.forEach(r => {
+      if (r.account_code === '1000') cash = r.bal;
+      if (r.account_code === '1100') buyersDue = r.bal;
+      if (r.account_code === '2000') growersDue = r.bal;
+    });
+  }
+  if (commRes.ok && commRes.rows.length) comm = commRes.rows[0].bal;
+
+  document.getElementById('dashCash').textContent = fmt(cash) + ' ر.ي';
+  document.getElementById('dashBuyersDue').textContent = fmt(buyersDue) + ' ر.ي';
+  document.getElementById('dashGrowersDue').textContent = fmt(growersDue) + ' ر.ي';
+  document.getElementById('dashCommission').textContent = fmt(comm);
+
+  const recRes = dbQuery(`
+    SELECT je.entry_date, je.description, je.source_type,
+           COALESCE(SUM(jl.debit_minor), 0) AS total_amt
+    FROM journal_entries je
+    JOIN journal_lines jl ON jl.journal_entry_id = je.id
+    WHERE je.status = 'posted' AND je.fiscal_year_id = ?
+    GROUP BY je.id
+    ORDER BY je.id DESC
+    LIMIT 5
+  `, [fyId]);
+
+  const box = document.getElementById('recentActivity');
+  if (!recRes.ok || recRes.rows.length === 0) {
+    box.innerHTML = '<div class="card empty">لا توجد عمليات مسجلة بعد في هذه السنة المالية.</div>';
+    return;
+  }
+  box.innerHTML = recRes.rows.map(r => {
+    const cls = r.source_type === 'receipt' ? 'in' : (r.source_type === 'payment' || r.source_type === 'advance' ? 'out' : 'neutral');
+    const sign = r.source_type === 'receipt' ? '+' : (r.source_type === 'payment' || r.source_type === 'advance' ? '-' : '');
+    return `<div class="list-item">
+      <div><div class="title">${esc(r.description || r.source_type)}</div><div class="sub">${esc(r.entry_date)}</div></div>
+      <div class="amt ${cls}">${sign}${fmt(r.total_amt)} ر.ي</div>
+    </div>`;
+  }).join('');
+}
+
+function setPartyFilter(f) {
+  partyFilter = f;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  document.getElementById('pill-' + f).classList.add('active');
+  loadParties(true);
+}
+
+function loadParties(reset) {
+  if (reset) { partyOffset = 0; document.getElementById('partiesList').innerHTML = ''; }
+  const q = '%' + (document.getElementById('partySearch').value || '').trim() + '%';
+  let typeClause = '';
+  if (partyFilter === 'grower') typeClause = "AND p.party_type IN ('grower','both')";
+  if (partyFilter === 'buyer') typeClause = "AND p.party_type IN ('buyer','both')";
+
+  const res = dbQuery(`
+    SELECT p.id, p.full_name, p.phone, p.party_type,
+      COALESCE((SELECT SUM(CASE WHEN jl.account_id = ? THEN jl.debit_minor - jl.credit_minor ELSE 0 END) FROM journal_lines jl JOIN journal_entries je ON je.id = jl.journal_entry_id WHERE jl.party_id = p.id AND je.status='posted'), 0) AS buyer_bal,
+      COALESCE((SELECT SUM(CASE WHEN jl.account_id = ? THEN jl.credit_minor - jl.debit_minor ELSE 0 END) FROM journal_lines jl JOIN journal_entries je ON je.id = jl.journal_entry_id WHERE jl.party_id = p.id AND je.status='posted'), 0) AS grower_bal
+    FROM parties p
+    WHERE p.is_active = 1 AND (p.full_name LIKE ? OR p.phone LIKE ?) ${typeClause}
+    ORDER BY p.id DESC
+    LIMIT ? OFFSET ?
+  `, [accountsMap['1100'] || 0, accountsMap['2000'] || 0, q, q, PAGE_SIZE, partyOffset]);
+
+  const box = document.getElementById('partiesList');
+  if (!res.ok || (reset && res.rows.length === 0)) {
+    box.innerHTML = '<div class="card empty">لا يوجد رعاة أو مقوتون مسجلون حالياً.</div>';
+    document.getElementById('partiesMoreBtn').style.display = 'none';
+    return;
+  }
+  const html = res.rows.map(p => {
+    const typeLabel = p.party_type === 'grower' ? 'رعوي' : (p.party_type === 'buyer' ? 'مقوت' : 'رعوي ومقوت');
+    const balTxt = p.party_type === 'buyer'
+      ? `عليه: ${fmt(p.buyer_bal)} ر.ي` : (p.party_type === 'grower' ? `له: ${fmt(p.grower_bal)} ر.ي` : `له: ${fmt(p.grower_bal)} \vert{} عليه: ${fmt(p.buyer_bal)}`);
+    return `<div class="list-item" data-id="${p.id}" data-name="${esc(p.full_name)}" onclick="openPartyStatement(this.dataset.id, this.dataset.name)">
+      <div>
+        <div class="title">${esc(p.full_name)} <span class="badge">${typeLabel}</span></div>
+        <div class="sub">${esc(p.phone || 'بدون هاتف')}</div>
+      </div>
+      <div class="amt neutral" style="font-size:12px">${balTxt}</div>
+    </div>`;
+  }).join('');
+  box.insertAdjacentHTML('beforeend', html);
+  partyOffset += res.rows.length;
+  document.getElementById('partiesMoreBtn').style.display = res.rows.length === PAGE_SIZE ? 'block' : 'none';
+}
+
+function openAddParty() {
+  openModal('إضافة رعوي أو مقوت', `
+    <div class="form-group">
+      <label>نوع الطرف *</label>
+      <select id="pType">
+        <option value="grower">رعوي (صاحب محصول)</option>
+        <option value="buyer">مقوت (مشتري)</option>
+        <option value="both">رعوي ومقوت معاً</option>
+      </select>
+    </div>
+    <div class="form-group"><label>الاسم الكامل *</label><input type="text" class="input" id="pName" placeholder="مثال: أحمد صالح"></div>
+    <div class="form-group"><label>رقم الهاتف (اختياري)</label><input type="tel" class="input" id="pPhone" placeholder="77xxxxxxx"></div>
+    <button class="btn btn-primary" onclick="saveParty()">حفظ الطرف</button>
+  `);
+}
+
+function saveParty() {
+  const type = document.getElementById('pType').value;
+  const name = document.getElementById('pName').value.trim();
+  const phone = document.getElementById('pPhone').value.trim();
+  if (!name) return toast('أدخل الاسم الكامل');
+  const res = dbExec('INSERT INTO parties (party_type, full_name, phone) VALUES (?,?,?)', [type, name, phone]);
+  if (!res.ok) return toast('خطأ: ' + res.error);
+  closeModal();
+  toast('تمت إضافة الطرف بنجاح');
+  if (activeTab === 'parties') loadParties(true);
+}
+
+function openPartyStatement(partyId, name) {
+  const res = dbQuery(`
+    SELECT je.entry_date, je.description, a.account_name, jl.debit_minor, jl.credit_minor
+    FROM journal_lines jl
+    JOIN journal_entries je ON je.id = jl.journal_entry_id
+    JOIN accounting_accounts a ON a.id = jl.account_id
+    WHERE jl.party_id = ? AND je.status = 'posted'
+    ORDER BY je.id DESC
+    LIMIT 100
+  `, [partyId]);
+  if (!res.ok || res.rows.length === 0) {
+    return openModal('كشف حساب: ' + name, '<div class="empty">لا توجد حركات مالية لهذا الحساب بعد.</div>');
+  }
+  const rowsHtml = res.rows.map(r => `
+    <div class="list-item">
+      <div>
+        <div class="title">${esc(r.description || r.account_name)}</div>
+        <div class="sub">${esc(r.entry_date)} —${esc(r.account_name)}</div>
+      </div>
+      <div style="text-align:left;font-size:12px">
+        ${r.debit_minor > 0 ? `<div class="amt out">مدين: ${fmt(r.debit_minor)}</div>` : ''}
+        ${r.credit_minor > 0 ? `<div class="amt in">دائن: ${fmt(r.credit_minor)}</div>` : ''}
+      </div>
+    </div>
+  `).join('');
+  openModal('كشف حساب: ' + name, rowsHtml);
+}
+
+function loadPartiesCache() {
+  const res = dbQuery('SELECT id, full_name, party_type FROM parties WHERE is_active = 1 ORDER BY full_name ASC');
+  partiesCache = res.ok ? res.rows : [];
+}
+
+function openNewInvoice() {
+  loadPartiesCache();
+  const growers = partiesCache.filter(p => p.party_type === 'grower' || p.party_type === 'both');
+  if (growers.length === 0) { toast('أضف رعوياً واحداً على الأقل أولاً'); return openAddParty(); }
+  document.getElementById('invGrower').innerHTML = growers.map(g => `<option value="${g.id}">${esc(g.full_name)}</option>`).join('');
+  document.getElementById('invDate').value = todayISO();
+  document.getElementById('invCommRate').value = defaultCommRate;
+  document.getElementById('invMarketExp').value = 0;
+  document.getElementById('invAdvanceDed').value = 0;
+  document.getElementById('invNotes').value = '';
+  document.getElementById('invLinesContainer').innerHTML = '';
+  invLineCounter = 0;
+  addInvoiceLine();
+  switchTab('new-invoice');
+}
+
+function addInvoiceLine() {
+  const buyers = partiesCache.filter(p => p.party_type === 'buyer' || p.party_type === 'both');
+  const buyerOpts = buyers.length
+    ? buyers.map(b => `<option value="${b.id}">${esc(b.full_name)}</option>`).join('')
+    : '<option value="">لا يوجد مقوتون</option>';
+  const idx = ++invLineCounter;
+  const html = `
+    <div class="line-card" id="inv-line-${idx}">
+      <div class="line-head">
+        <span>سطر #${idx}</span>${idx > 1 ? `<button class="link-btn" style="color:var(--danger)" onclick="document.getElementById('inv-line-${idx}').remove();recalcInvoice()">حذف</button>` : ''}
+      </div>
+      <div class="form-group"><label>المقوت (المشتري)</label><select class="ln-buyer">${buyerOpts}</select></div>
+      <div class="row-2">
+        <div class="form-group"><label>الصنف (اختياري)</label><input type="text" class="input ln-item" placeholder="مثال: أرحبي"></div>
+        <div class="form-group"><label>الوحدة</label><input type="text" class="input ln-unit" value="${esc(defaultUnit)}"></div>
+      </div>
+      <div class="row-2">
+        <div class="form-group"><label>الكمية</label><input type="number" step="0.5" class="input ln-qty" value="1" oninput="recalcInvoice()"></div>
+        <div class="form-group"><label>سعر الوحدة (ر.ي)</label><input type="number" class="input ln-price" value="0" oninput="recalcInvoice()"></div>
+      </div>
+      <div style="text-align:left;font-size:12px;font-weight:700;color:var(--emerald-dark)">
+        إجمالي السطر: <span class="ln-total">0</span> ر.ي
+      </div>
+    </div>
+  `;
+  document.getElementById('invLinesContainer').insertAdjacentHTML('beforeend', html);
+  recalcInvoice();
+}
+
+function recalcInvoice() {
+  let gross = 0;
+  document.querySelectorAll('.line-card').forEach(card => {
+    const qty = parseFloat(card.querySelector('.ln-qty').value) || 0;
+    const price = parseFloat(card.querySelector('.ln-price').value) || 0;
+    const lineTot = Math.round(qty * price);
+    card.querySelector('.ln-total').textContent = fmt(lineTot);
+    gross += lineTot;
+  });
+  const rate = parseFloat(document.getElementById('invCommRate').value) || 0;
+  const comm = Math.round(gross * (rate / 100));
+  const exp = toMinor(document.getElementById('invMarketExp').value);
+  const adv = toMinor(document.getElementById('invAdvanceDed').value);
+  const net = gross - comm - exp - adv;
+
+  document.getElementById('sumGross').textContent = fmt(gross) + ' ر.ي';
+  document.getElementById('sumComm').textContent = fmt(comm) + ' ر.ي';
+  document.getElementById('sumExp').textContent = fmt(exp) + ' ر.ي';
+  document.getElementById('sumAdv').textContent = fmt(adv) + ' ر.ي';
+  document.getElementById('sumNet').textContent = fmt(net) + ' ر.ي';
+  document.getElementById('sumNet').style.color = net < 0 ? 'var(--danger)' : 'var(--emerald-dark)';
+}
+
+function saveInvoice() {
+  if (!hasCoreAccounts()) return toast('شجرة الحسابات غير جاهزة');
+  const growerId = Number(document.getElementById('invGrower').value);
+  const date = document.getElementById('invDate').value || todayISO();
+  const rate = parseFloat(document.getElementById('invCommRate').value) || 0;
+  const marketExp = toMinor(document.getElementById('invMarketExp').value);
+  const advDed = toMinor(document.getElementById('invAdvanceDed').value);
+  const notes = document.getElementById('invNotes').value.trim();
+
+  const lines = [];
+  let gross = 0;
+  document.querySelectorAll('.line-card').forEach((card, idx) => {
+    const buyerId = Number(card.querySelector('.ln-buyer').value);
+    const qty = parseFloat(card.querySelector('.ln-qty').value) || 0;
+    const price = toMinor(card.querySelector('.ln-price').value);
+    const item = card.querySelector('.ln-item').value.trim();
+    const unit = card.querySelector('.ln-unit').value.trim() || defaultUnit;
+    if (buyerId && qty > 0 && price > 0) {
+      const lineGross = Math.round(qty * price);
+      gross += lineGross;
+      lines.push({ lineNo: idx + 1, buyerId, item, unit, qty, price, lineGross });
+    }
+  });
+
+  if (!growerId || lines.length === 0) return toast('اختر الرعوي وأضف سطر بيع صحيح لمقوت');
+  const comm = Math.round(gross * (rate / 100));
+  if (comm + marketExp + advDed > gross) return toast('مجموع الخصومات يتجاوز إجمالي المبيعات');
+  const netGrower = gross - comm - marketExp - advDed;
+
+  const invNo = genNo('INV');
+  const entryNo = genNo('JE');
+  const fyId = currentFY ? currentFY.id : null;
+
+  const stmts = [];
+  stmts.push({
+    sql: `INSERT INTO sales_invoices (invoice_no, invoice_date, grower_id, status, notes, posted_at, fiscal_year_id)
+          VALUES (?,?,?,'posted',?,datetime('now'),?)`,
+    params: [invNo, date, growerId, notes, fyId]
+  });
+
+  // توزيع الخصومات بالتتابع حتى لا يصبح أي سطر سالباً
+  let remComm = comm, remExp = marketExp, remAdv = advDed;
+  lines.forEach(l => {
+    let avail = l.lineGross;
+    const lc = Math.min(avail, remComm); avail -= lc; remComm -= lc;
+    const le = Math.min(avail, remExp);  avail -= le; remExp -= le;
+    const la = Math.min(avail, remAdv);  avail -= la; remAdv -= la;
+    stmts.push({
+      sql: `INSERT INTO sales_lines (invoice_id, line_no, buyer_id, item_description, quantity, unit_name, unit_price_minor, gross_amount_minor, commission_rate, commission_amount_minor, market_expense_minor, grower_advance_deduction_minor, net_grower_due_minor)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      params: ['$REF_0', l.lineNo, l.buyerId, l.item, String(l.qty), l.unit, l.price, l.lineGross, rate, lc, le, la, avail]
+    });
+  });
+
+  const jeRef = '$REF_' + (1 + lines.length);
+  stmts.push({
+    sql: `INSERT INTO journal_entries (entry_no, entry_date, source_type, source_id, description, status, fiscal_year_id)
+          VALUES (?,?,'sales_invoice',?,?,'posted',?)`,
+    params: [entryNo, date, '$REF_0', 'فاتورة بيع ' + invNo, fyId]
+  });
+
+  lines.forEach(l => {
+    stmts.push({
+      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor)
+            VALUES (?,?,?,?,?,0)`,
+      params: [jeRef, accountsMap['1100'], l.buyerId, 'مشتريات ' + invNo, l.lineGross]
+    });
+  });
+  if (netGrower > 0) {
+    stmts.push({
+      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor)
+            VALUES (?,?,?,?,0,?)`,
+      params: [jeRef, accountsMap['2000'], growerId, 'صافي مستحقات ' + invNo, netGrower]
+    });
+  }
+  if (comm > 0) {
+    stmts.push({
+      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor)
+            VALUES (?,?,NULL,?,0,?)`,
+      params: [jeRef, accountsMap['4000'], 'إيراد صلحة ' + invNo, comm]
+    });
+  }
+  if (marketExp > 0) {
+    stmts.push({
+      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor)
+            VALUES (?,?,NULL,?,0,?)`,
+      params: [jeRef, accountsMap['2100'], 'مصاريف سوق ' + invNo, marketExp]
+    });
+  }
+  if (advDed > 0) {
+    stmts.push({
+      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor)
+            VALUES (?,?,?,?,0,?)`,
+      params: [jeRef, accountsMap['1200'], growerId, 'استرداد سلفة ' + invNo, advDed]
+    });
+  }
+
+  const res = dbTx(stmts);
+  if (!res.ok) return toast('فشل الحفظ: ' + res.error);
+  toast('تم حفظ وترحيل الفاتورة ' + invNo);
+  switchTab('home');
+}
+
+function loadInvoices(reset) {
+  if (reset) { invoiceOffset = 0; document.getElementById('invoicesList').innerHTML = ''; }
+  const q = '%' + (document.getElementById('invoiceSearch').value || '').trim() + '%';
+  const fyId = currentFY ? currentFY.id : 0;
+  const res = dbQuery(`
+    SELECT si.id, si.invoice_no, si.invoice_date, p.full_name AS grower_name,
+           COALESCE(SUM(sl.gross_amount_minor), 0) AS gross_total
+    FROM sales_invoices si
+    JOIN parties p ON p.id = si.grower_id
+    LEFT JOIN sales_lines sl ON sl.invoice_id = si.id
+    WHERE si.fiscal_year_id = ? AND (si.invoice_no LIKE ? OR p.full_name LIKE ?)
+    GROUP BY si.id
+    ORDER BY si.id DESC
+    LIMIT ? OFFSET ?
+  `, [fyId, q, q, PAGE_SIZE, invoiceOffset]);
+
+  const box = document.getElementById('invoicesList');
+  if (!res.ok || (reset && res.rows.length === 0)) {
+    box.innerHTML = '<div class="card empty">لا توجد فواتير مسجلة في هذه السنة المالية.</div>';
+    document.getElementById('invoicesMoreBtn').style.display = 'none';
+    return;
+  }
+  const html = res.rows.map(r => `
+    <div class="list-item">
+      <div>
+        <div class="title">${esc(r.grower_name)}</div>
+        <div class="sub">${esc(r.invoice_no)} —${esc(r.invoice_date)}</div>
+      </div>
+      <div class="amt neutral">${fmt(r.gross_total)} ر.ي</div>
+    </div>
+  `).join('');
+  box.insertAdjacentHTML('beforeend', html);
+  invoiceOffset += res.rows.length;
+  document.getElementById('invoicesMoreBtn').style.display = res.rows.length === PAGE_SIZE ? 'block' : 'none';
+}
+
+function openVoucher(type) {
+  loadPartiesCache();
+  const isRec = type === 'receipt';
+  const list = partiesCache.filter(p => isRec ? (p.party_type === 'buyer' || p.party_type === 'both') : (p.party_type === 'grower' || p.party_type === 'both'));
+  if (!list.length) { toast(isRec ? 'أضف مقوتاً أولاً' : 'أضف رعوياً أولاً'); return openAddParty(); }
+  openModal(isRec ? 'سند قبض من مقوت' : 'سند صرف لرعوي', `
+    <div class="form-group">
+      <label>${isRec ? 'المقوت' : 'الرعوي'} *</label>
+      <select id="vParty">${list.map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label>المبلغ (ر.ي) *</label><input type="number" class="input" id="vAmount" placeholder="0"></div>
+    <div class="form-group"><label>التاريخ</label><input type="date" class="input" id="vDate" value="${todayISO()}"></div>
+    <div class="form-group"><label>ملاحظة (اختياري)</label><input type="text" class="input" id="vNotes"></div>
+    <button class="btn btn-primary" onclick="saveVoucher('${type}')">حفظ وترحيل السند</button>
+  `);
+}
+
+function saveVoucher(type) {
+  if (!hasCoreAccounts()) return toast('شجرة الحسابات غير جاهزة');
+  const isRec = type === 'receipt';
+  const partyId = Number(document.getElementById('vParty').value);
+  const amount = toMinor(document.getElementById('vAmount').value);
+  const date = document.getElementById('vDate').value || todayISO();
+  const notes = document.getElementById('vNotes').value.trim();
+  if (!partyId || amount <= 0) return toast('أدخل مبلغاً صحيحاً');
+
+  const no = genNo(isRec ? 'REC' : 'PAY');
+  const jeNo = genNo('JE');
+  const fyId = currentFY ? currentFY.id : null;
+  const desc = (isRec ? 'سند قبض ' : 'سند صرف ') + no + (notes ? ' - ' + notes : '');
+
+  const stmts = [
+    {
+      sql: isRec
+        ? `INSERT INTO receipts (receipt_no, party_id, receipt_date, amount_minor, notes, status, fiscal_year_id) VALUES (?,?,?,?,?,'posted',?)`
+        : `INSERT INTO payments (payment_no, party_id, payment_date, amount_minor, notes, status, fiscal_year_id) VALUES (?,?,?,?,?,'posted',?)`,
+      params: [no, partyId, date, amount, notes, fyId]
+    },
+    {
+      sql: `INSERT INTO journal_entries (entry_no, entry_date, source_type, source_id, description, status, fiscal_year_id)
+            VALUES (?,?,?,?,?,'posted',?)`,
+      params: [jeNo, date, type, '$REF_0', desc, fyId]
+    },
+    isRec
+      ? { sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,NULL,?,?,0)`, params: ['$REF_1', accountsMap['1000'], desc, amount] }
+      : { sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,?,?,?,0)`, params: ['$REF_1', accountsMap['2000'], partyId, desc, amount] },
+    isRec
+      ? { sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,?,?,0,?)`, params: ['$REF_1', accountsMap['1100'], partyId, desc, amount] }
+      : { sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,NULL,?,0,?)`, params: ['$REF_1', accountsMap['1000'], desc, amount] }
+  ];
+
+  const res = dbTx(stmts);
+  if (!res.ok) return toast('فشل الحفظ: ' + res.error);
+  closeModal();
+  toast('تم حفظ السند ' + no);
+  loadDashboard();
+}
+
+function openAdvance() {
+  loadPartiesCache();
+  const growers = partiesCache.filter(p => p.party_type === 'grower' || p.party_type === 'both');
+  if (!growers.length) { toast('أضف رعوياً أولاً'); return openAddParty(); }
+  openModal('تسجيل سلفة رعوي', `
+    <div class="form-group">
+      <label>الرعوي *</label>
+      <select id="advParty">${growers.map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label>مبلغ السلفة (ر.ي) *</label><input type="number" class="input" id="advAmount" placeholder="0"></div>
+    <div class="form-group"><label>التاريخ</label><input type
