@@ -1,9 +1,18 @@
 package com.mosleh.smart;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.ContactsContract;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -19,10 +28,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * MOSLEH PRO main activity with high-performance SQLite bridge and automatic schema migration.
+ * MOSLEH PRO main activity with high-performance SQLite bridge and native helpers.
  */
 public class MainActivity extends Activity {
     private static final String DATABASE_NAME = "mosleh_pro.db";
+    private static final int REQ_PICK_CONTACT = 1001;
     private final Object dbLock = new Object();
 
     private WebView webView;
@@ -31,13 +41,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
-            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            getWindow().setStatusBarColor(android.graphics.Color.parseColor("#063523"));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            getWindow().setStatusBarColor(Color.parseColor("#063523"));
         }
         initializeDatabase();
-        webView = new WebView(this);
 
+        webView = new WebView(this);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -110,7 +120,6 @@ public class MainActivity extends Activity {
         if (currentVersion < 3) {
             database.beginTransaction();
             try {
-                // 1. جدول السنوات المالية لدعم الإقفال السنوي والأرشفة
                 database.execSQL(
                         "CREATE TABLE IF NOT EXISTS fiscal_years (" +
                         "id INTEGER PRIMARY KEY AUTOINCREMENT," +
@@ -127,38 +136,26 @@ public class MainActivity extends Activity {
                         "created_at TEXT NOT NULL DEFAULT (datetime('now'))" +
                         ")"
                 );
-
-                // 2. فتح السنة المالية الحالية تلقائياً إن لم تكن موجودة
                 database.execSQL(
                         "INSERT OR IGNORE INTO fiscal_years(year_label, start_date, end_date, status, is_current) " +
-                        "VALUES (" +
-                        "strftime('%Y','now')," +
-                        "strftime('%Y','now') || '-01-01'," +
-                        "strftime('%Y','now') || '-12-31'," +
-                        "'open', 1)"
+                        "VALUES (strftime('%Y','now'), strftime('%Y','now') || '-01-01', strftime('%Y','now') || '-12-31', 'open', 1)"
                 );
-
-                // 3. إضافة حساب الأرباح المحتجزة/المدورة للإقفال السنوي
                 database.execSQL(
                         "INSERT OR IGNORE INTO accounting_accounts(account_code, account_name, account_type, normal_side, is_system) " +
                         "VALUES ('3100', 'الأرباح المحتجزة/المدورة', 'equity', 'credit', 1)"
                 );
-
-                // 4. ربط جداول العمليات بالسنة المالية
                 addColumnIfMissing(database, "journal_entries", "fiscal_year_id", "INTEGER REFERENCES fiscal_years(id)");
                 addColumnIfMissing(database, "sales_invoices", "fiscal_year_id", "INTEGER REFERENCES fiscal_years(id)");
                 addColumnIfMissing(database, "receipts", "fiscal_year_id", "INTEGER REFERENCES fiscal_years(id)");
                 addColumnIfMissing(database, "payments", "fiscal_year_id", "INTEGER REFERENCES fiscal_years(id)");
                 addColumnIfMissing(database, "grower_advances", "fiscal_year_id", "INTEGER REFERENCES fiscal_years(id)");
 
-                // ربط أي عمليات سابقة بالسنة المالية الحالية
                 database.execSQL("UPDATE journal_entries SET fiscal_year_id = (SELECT id FROM fiscal_years WHERE is_current = 1 LIMIT 1) WHERE fiscal_year_id IS NULL");
                 database.execSQL("UPDATE sales_invoices SET fiscal_year_id = (SELECT id FROM fiscal_years WHERE is_current = 1 LIMIT 1) WHERE fiscal_year_id IS NULL");
                 database.execSQL("UPDATE receipts SET fiscal_year_id = (SELECT id FROM fiscal_years WHERE is_current = 1 LIMIT 1) WHERE fiscal_year_id IS NULL");
                 database.execSQL("UPDATE payments SET fiscal_year_id = (SELECT id FROM fiscal_years WHERE is_current = 1 LIMIT 1) WHERE fiscal_year_id IS NULL");
                 database.execSQL("UPDATE grower_advances SET fiscal_year_id = (SELECT id FROM fiscal_years WHERE is_current = 1 LIMIT 1) WHERE fiscal_year_id IS NULL");
 
-                // 5. فهارس مركبة للأداء الفائق مع ملايين العمليات
                 database.execSQL("CREATE INDEX IF NOT EXISTS idx_fy_current ON fiscal_years(is_current, status)");
                 database.execSQL("CREATE INDEX IF NOT EXISTS idx_journal_fy_date ON journal_entries(fiscal_year_id, entry_date, status)");
                 database.execSQL("CREATE INDEX IF NOT EXISTS idx_journal_lines_acc_party ON journal_lines(account_id, party_id)");
@@ -167,12 +164,10 @@ public class MainActivity extends Activity {
                 database.execSQL("CREATE INDEX IF NOT EXISTS idx_payments_fy_date ON payments(fiscal_year_id, payment_date, status)");
                 database.execSQL("CREATE INDEX IF NOT EXISTS idx_advances_fy_date ON grower_advances(fiscal_year_id, advance_date, status)");
 
-                // 6. تسجيل الترقية
                 database.execSQL(
                         "INSERT OR REPLACE INTO schema_migrations(version, description) " +
                         "VALUES (3, 'Add fiscal years for annual closing and high-volume composite indexes')"
                 );
-
                 database.setTransactionSuccessful();
             } finally {
                 database.endTransaction();
@@ -194,6 +189,18 @@ public class MainActivity extends Activity {
         if (!exists) {
             database.execSQL("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
         }
+    }
+
+    private String normalizePhone(String phone) {
+        if (phone == null) return "";
+        String digits = phone.replaceAll("[^0-9]", "");
+        if (digits.startsWith("00")) digits = digits.substring(2);
+        if (digits.startsWith("0") && digits.length() == 10) {
+            digits = "967" + digits.substring(1);
+        } else if (digits.length() == 9 && digits.startsWith("7")) {
+            digits = "967" + digits;
+        }
+        return digits;
     }
 
     private class MoslehDbBridge {
@@ -332,8 +339,82 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void pickContact() {
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
+                    startActivityForResult(intent, REQ_PICK_CONTACT);
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void shareWhatsApp(String phone, String text) {
+            runOnUiThread(() -> {
+                try {
+                    String p = normalizePhone(phone);
+                    String url = "https://wa.me/" + p + "?text=" + Uri.encode(text != null ? text : "");
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void sendSms(String phone, String text) {
+            runOnUiThread(() -> {
+                try {
+                    String p = normalizePhone(phone);
+                    Intent intent = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + p));
+                    intent.putExtra("sms_body", text != null ? text : "");
+                    startActivity(intent);
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void copyText(String text) {
+            runOnUiThread(() -> {
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("MoslehPro", text != null ? text : ""));
+                    }
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void exitApp() {
             runOnUiThread(MainActivity.this::finish);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PICK_CONTACT && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            String[] projection = {
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER
+            };
+            try (Cursor c = getContentResolver().query(uri, projection, null, null, null)) {
+                if (c != null && c.moveToFirst()) {
+                    String name = c.getString(0);
+                    String phone = c.getString(1);
+                    String js = "if(typeof window.onContactPicked==='function'){window.onContactPicked("
+                            + JSONObject.quote(name != null ? name : "") + ","
+                            + JSONObject.quote(phone != null ? phone : "") + ");}";
+                    if (webView != null) {
+                        webView.evaluateJavascript(js, null);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -350,13 +431,9 @@ public class MainActivity extends Activity {
     }
 
     private String[] parseStringParams(String paramsJson) throws Exception {
-        if (paramsJson == null || paramsJson.trim().isEmpty()) {
-            return null;
-        }
+        if (paramsJson == null || paramsJson.trim().isEmpty()) return null;
         JSONArray arr = new JSONArray(paramsJson);
-        if (arr.length() == 0) {
-            return null;
-        }
+        if (arr.length() == 0) return null;
         String[] args = new String[arr.length()];
         for (int i = 0; i < arr.length(); i++) {
             Object val = arr.get(i);
@@ -366,13 +443,9 @@ public class MainActivity extends Activity {
     }
 
     private Object[] parseObjectParams(String paramsJson, List<Long> insertedIds) throws Exception {
-        if (paramsJson == null || paramsJson.trim().isEmpty()) {
-            return null;
-        }
+        if (paramsJson == null || paramsJson.trim().isEmpty()) return null;
         JSONArray arr = new JSONArray(paramsJson);
-        if (arr.length() == 0) {
-            return null;
-        }
+        if (arr.length() == 0) return null;
         Object[] args = new Object[arr.length()];
         for (int i = 0; i < arr.length(); i++) {
             Object val = arr.get(i);
