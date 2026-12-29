@@ -435,6 +435,7 @@
     <span>المزيد</span>
   </button>
 </nav>
+  
 <script>
 const PAGE_SIZE = 30;
 let activeTab = 'home';
@@ -446,7 +447,7 @@ let partiesCache = [];
 let partyFilter = 'all';
 let partyOffset = 0;
 let invoiceOffset = 0;
-let currentShare = { phone: '', text: '' };
+let currentShare = { phone: '', text: '', invId: 0, invNo: '' };
 
 const hasBridge = () => typeof window.MoslehDB !== 'undefined';
 
@@ -469,8 +470,20 @@ function dbTx(statements) {
 const todayISO = () => new Date().toISOString().slice(0, 10);
 const fmt = m => Math.round(Number(m || 0)).toLocaleString('en-US');
 const toMinor = v => { const n = parseFloat(v); return isNaN(n) || n < 0 ? 0 : Math.round(n); };
-const genNo = p => p + '-' + Date.now().toString().slice(-7) + Math.floor(Math.random() * 90 + 10);
 const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function genSeqNo(prefix, table, col) {
+  const yr = currentFY ? currentFY.year_label : String(new Date().getFullYear());
+  const likePat = `${prefix}-${yr}-%`;
+  const res = dbQuery(`SELECT ${col} AS no FROM ${table} WHERE ${col} LIKE ? ORDER BY id DESC LIMIT 1`, [likePat]);
+  let next = 1;
+  if (res.ok && res.rows.length && res.rows[0].no) {
+    const parts = String(res.rows[0].no).split('-');
+    const last = parseInt(parts[parts.length - 1], 10);
+    if (!isNaN(last)) next = last + 1;
+  }
+  return `${prefix}-${yr}-${String(next).padStart(4, '0')}`;
+}
 
 function toast(msg) {
   const t = document.getElementById('toast');
@@ -558,6 +571,7 @@ function openQuickMenu() {
         <span>رعوي / مقوت</span>
       </button>
     </div>
+    <button class="btn btn-outline" style="margin-top:12px" onclick="closeModal();openOpeningBalance()">+ إدخال رصيد افتتاحي</button>
   `);
 }
 
@@ -597,13 +611,18 @@ function loadDashboard() {
 
   const recRes = dbQuery(`
     SELECT je.entry_date, je.description, je.source_type, je.source_id,
-           COALESCE(SUM(jl.debit_minor), 0) AS total_amt
+           COALESCE(SUM(jl.debit_minor), 0) AS total_amt,
+           COALESCE(
+             (SELECT p.full_name FROM sales_invoices si JOIN parties p ON p.id = si.grower_id WHERE je.source_type = 'sales_invoice' AND si.id = je.source_id LIMIT 1),
+             (SELECT p.full_name FROM journal_lines jl2 JOIN parties p ON p.id = jl2.party_id WHERE jl2.journal_entry_id = je.id AND jl2.party_id IS NOT NULL LIMIT 1),
+             ''
+           ) AS party_name
     FROM journal_entries je
     JOIN journal_lines jl ON jl.journal_entry_id = je.id
     WHERE je.status = 'posted' AND je.fiscal_year_id = ?
     GROUP BY je.id
     ORDER BY je.id DESC
-    LIMIT 5
+    LIMIT 6
   `, [fyId]);
 
   const box = document.getElementById('recentActivity');
@@ -612,11 +631,14 @@ function loadDashboard() {
     return;
   }
   box.innerHTML = recRes.rows.map(r => {
-    const cls = r.source_type === 'receipt' ? 'in' : (r.source_type === 'payment' || r.source_type === 'advance' ? 'out' : 'neutral');
-    const sign = r.source_type === 'receipt' ? '+' : (r.source_type === 'payment' || r.source_type === 'advance' ? '-' : '');
+    const isOut = r.source_type === 'payment' || r.source_type === 'advance' || r.source_type === 'reversal';
+    const isIn = r.source_type === 'receipt';
+    const cls = isIn ? 'in' : (isOut ? 'out' : 'neutral');
+    const sign = isIn ? '+' : (isOut ? '-' : '');
     const click = r.source_type === 'sales_invoice' ? `onclick="openInvoiceDetails(${r.source_id})"` : '';
+    const subTxt = (r.party_name ? esc(r.party_name) + ' — ' : '') + esc(r.entry_date);
     return `<div class="list-item" ${click}>
-      <div><div class="title">${esc(r.description || r.source_type)}</div><div class="sub">${esc(r.entry_date)}</div></div>
+      <div><div class="title">${esc(r.description || r.source_type)}</div><div class="sub">${subTxt}</div></div>
       <div class="amt ${cls}">${sign}${fmt(r.total_amt)} ر.ي</div>
     </div>`;
   }).join('');
@@ -750,6 +772,74 @@ function loadPartiesCache() {
   partiesCache = res.ok ? res.rows : [];
 }
 
+function openOpeningBalance() {
+  loadPartiesCache();
+  openModal('إدخال رصيد افتتاحي', `
+    <div class="form-group">
+      <label>نوع الرصيد *</label>
+      <select id="obType" onchange="toggleObParty()">
+        <option value="cash">رصيد الصندوق (الكاش الحالي)</option>
+        <option value="buyer">رصيد سابق على مقوت (لك)</option>
+        <option value="grower">رصيد سابق لرعوي (عليك)</option>
+        <option value="advance">سلفة سابقة على رعوي (لك)</option>
+      </select>
+    </div>
+    <div class="form-group" id="obPartyWrap" style="display:none">
+      <label id="obPartyLabel">الطرف *</label>
+      <select id="obParty"></select>
+    </div>
+    <div class="form-group"><label>المبلغ (ر.ي) *</label><input type="number" class="input" id="obAmount" placeholder="0"></div>
+    <div class="form-group"><label>التاريخ</label><input type="date" class="input" id="obDate" value="${todayISO()}"></div>
+    <button class="btn btn-primary" onclick="saveOpeningBalance()">حفظ وترحيل الرصيد</button>
+  `);
+}
+
+function toggleObParty() {
+  const type = document.getElementById('obType').value;
+  const wrap = document.getElementById('obPartyWrap');
+  const sel = document.getElementById('obParty');
+  if (type === 'cash') { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  const isBuyer = type === 'buyer';
+  document.getElementById('obPartyLabel').textContent = isBuyer ? 'المقوت *' : 'الرعوي *';
+  const list = partiesCache.filter(p => isBuyer ? (p.party_type === 'buyer' || p.party_type === 'both') : (p.party_type === 'grower' || p.party_type === 'both'));
+  sel.innerHTML = list.length
+    ? list.map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')
+    : '<option value="">لا يوجد أطراف مسجلة</option>';
+}
+
+function saveOpeningBalance() {
+  if (!hasCoreAccounts() || !accountsMap['3100']) return toast('شجرة الحسابات غير جاهزة');
+  const type = document.getElementById('obType').value;
+  const amount = toMinor(document.getElementById('obAmount').value);
+  const date = document.getElementById('obDate').value || todayISO();
+  const partyId = type === 'cash' ? null : Number(document.getElementById('obParty').value);
+  if (amount <= 0) return toast('أدخل مبلغاً صحيحاً');
+  if (type !== 'cash' && !partyId) return toast('اختر الطرف أولاً');
+
+  const jeNo = genSeqNo('JE', 'journal_entries', 'entry_no');
+  const fyId = currentFY ? currentFY.id : null;
+  let desc = 'رصيد افتتاحي - الصندوق';
+  let drAcc = accountsMap['1000'], crAcc = accountsMap['3100'], drParty = null, crParty = null;
+
+  if (type === 'buyer') { desc = 'رصيد افتتاحي - مقوت'; drAcc = accountsMap['1100']; drParty = partyId; }
+  else if (type === 'grower') { desc = 'رصيد افتتاحي - رعوي'; drAcc = accountsMap['3100']; crAcc = accountsMap['2000']; crParty = partyId; }
+  else if (type === 'advance') {
+    if (!accountsMap['1200']) return toast('حساب السلف غير موجود');
+    desc = 'رصيد افتتاحي - سلفة رعوي'; drAcc = accountsMap['1200']; drParty = partyId;
+  }
+
+  const res = dbTx([
+    { sql: `INSERT INTO journal_entries (entry_no, entry_date, source_type, source_id, description, status, fiscal_year_id) VALUES (?,?,'opening_balance',?,?,'posted',?)`, params: [jeNo, date, partyId || (fyId || 1), desc, fyId] },
+    { sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,?,?,?,0)`, params: ['$REF_0', drAcc, drParty, desc, amount] },
+    { sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,?,?,0,?)`, params: ['$REF_0', crAcc, crParty, desc, amount] }
+  ]);
+  if (!res.ok) return toast('فشل الحفظ: ' + res.error);
+  closeModal();
+  toast('تم تسجيل الرصيد الافتتاحي بنجاح');
+  loadDashboard();
+}
+
 function openNewInvoice() {
   loadPartiesCache();
   const growers = partiesCache.filter(p => p.party_type === 'grower' || p.party_type === 'both');
@@ -839,8 +929,8 @@ function saveInvoice() {
   if (comm + marketExp + advDed > gross) return toast('مجموع الخصومات يتجاوز إجمالي المبيعات');
   const netGrower = gross - comm - marketExp - advDed;
 
-  const invNo = genNo('INV');
-  const entryNo = genNo('JE');
+  const invNo = genSeqNo('INV', 'sales_invoices', 'invoice_no');
+  const entryNo = genSeqNo('JE', 'journal_entries', 'entry_no');
   const fyId = currentFY ? currentFY.id : null;
 
   const stmts = [{
@@ -891,7 +981,7 @@ function loadInvoices(reset) {
   const q = '%' + (document.getElementById('invoiceSearch').value || '').trim() + '%';
   const fyId = currentFY ? currentFY.id : 0;
   const res = dbQuery(`
-    SELECT si.id, si.invoice_no, si.invoice_date, p.full_name AS grower_name,
+    SELECT si.id, si.invoice_no, si.invoice_date, si.status, p.full_name AS grower_name,
            COALESCE(SUM(sl.gross_amount_minor), 0) AS gross_total
     FROM sales_invoices si
     JOIN parties p ON p.id = si.grower_id
@@ -911,10 +1001,10 @@ function loadInvoices(reset) {
   const html = res.rows.map(r => `
     <div class="list-item" onclick="openInvoiceDetails(${r.id})">
       <div>
-        <div class="title">${esc(r.grower_name)}</div>
+        <div class="title">${esc(r.grower_name)} ${r.status !== 'posted' ? '<span class="badge closed">ملغاة</span>' : ''}</div>
         <div class="sub">${esc(r.invoice_no)} — ${esc(r.invoice_date)}</div>
       </div>
-      <div class="amt neutral">${fmt(r.gross_total)} ر.ي</div>
+      <div class="amt neutral" style="${r.status !== 'posted' ? 'text-decoration:line-through;opacity:0.6' : ''}">${fmt(r.gross_total)} ر.ي</div>
     </div>
   `).join('');
   box.insertAdjacentHTML('beforeend', html);
@@ -924,7 +1014,7 @@ function loadInvoices(reset) {
 
 function openInvoiceDetails(invoiceId) {
   const hRes = dbQuery(`
-    SELECT si.invoice_no, si.invoice_date, si.notes, p.full_name AS grower_name, p.phone AS grower_phone
+    SELECT si.invoice_no, si.invoice_date, si.status, si.notes, p.full_name AS grower_name, p.phone AS grower_phone
     FROM sales_invoices si
     JOIN parties p ON p.id = si.grower_id
     WHERE si.id = ? LIMIT 1
@@ -954,7 +1044,7 @@ function openInvoiceDetails(invoiceId) {
 
   const linesText = lines.map(l => `- ${l.buyer_name}: ${l.quantity} × ${fmt(l.unit_price_minor)} = ${fmt(l.gross_amount_minor)} ر.ي`).join('\n');
   const shareText = [
-    `*فاتورة بيع - المصلح برو*`,
+    `*فاتورة بيع - المصلح برو*` + (h.status !== 'posted' ? ' (ملغاة)' : ''),
     `رقم الفاتورة: ${h.invoice_no}`,
     `التاريخ: ${h.invoice_date}`,
     `الرعوي: ${h.grower_name}`,
@@ -969,7 +1059,7 @@ function openInvoiceDetails(invoiceId) {
     h.notes ? `ملاحظات: ${h.notes}` : ''
   ].filter(Boolean).join('\n');
 
-  currentShare = { phone: h.grower_phone || '', text: shareText };
+  currentShare = { phone: h.grower_phone || '', text: shareText, invId: invoiceId, invNo: h.invoice_no };
 
   const rowsHtml = lines.map(l => `
     <tr>
@@ -979,6 +1069,10 @@ function openInvoiceDetails(invoiceId) {
       <td class="ln-total-cell">${fmt(l.gross_amount_minor)}</td>
     </tr>
   `).join('');
+
+  const cancelBtn = h.status === 'posted'
+    ? `<button class="btn btn-outline" style="margin-top:10px;border-color:var(--danger);color:var(--danger)" onclick="confirmReverseInvoice()">إلغاء الفاتورة (قيد عكسي)</button>`
+    : `<div class="badge closed" style="display:block;text-align:center;margin-top:10px;padding:8px">تم إلغاء هذه الفاتورة بقيد عكسي</div>`;
 
   openModal('تفاصيل الفاتورة ' + h.invoice_no, `
     <div class="card" style="padding:10px 12px;font-size:13px;line-height:1.7">
@@ -1004,7 +1098,50 @@ function openInvoiceDetails(invoiceId) {
       <button class="btn btn-sms" onclick="doShare('sms')">رسالة نصية</button>
       <button class="btn btn-copy" onclick="doShare('copy')">نسخ</button>
     </div>
+    ${cancelBtn}
   `);
+}
+
+function confirmReverseInvoice() {
+  openModal('تأكيد إلغاء الفاتورة', `
+    <p style="font-size:14px;line-height:1.7;margin-top:0">
+      هل أنت متأكد من إلغاء الفاتورة <strong>${esc(currentShare.invNo)}</strong>؟<br>
+      سيتم إنشاء <strong>قيد عكسي</strong> لإرجاع الأرصدة كما كانت مع بقاء الفاتورة في السجل كفاتورة ملغاة.
+    </p>
+    <div class="row-2">
+      <button class="btn btn-outline" style="border-color:var(--danger);color:var(--danger)" onclick="executeReverseInvoice()">نعم، إلغاء الفاتورة</button>
+      <button class="btn btn-outline" onclick="closeModal()">تراجع</button>
+    </div>
+  `);
+}
+
+function executeReverseInvoice() {
+  const invId = currentShare.invId;
+  const invNo = currentShare.invNo;
+  const jeRes = dbQuery(`SELECT id FROM journal_entries WHERE source_type = 'sales_invoice' AND source_id = ? AND status = 'posted' ORDER BY id DESC LIMIT 1`, [invId]);
+  if (!jeRes.ok || !jeRes.rows.length) return toast('لم يتم العثور على قيد الفاتورة الأصلي');
+  const linesRes = dbQuery(`SELECT account_id, party_id, description, debit_minor, credit_minor FROM journal_lines WHERE journal_entry_id = ?`, [jeRes.rows[0].id]);
+  if (!linesRes.ok || !linesRes.rows.length) return toast('تعذر قراءة سطور القيد');
+
+  const revNo = genSeqNo('JE', 'journal_entries', 'entry_no');
+  const fyId = currentFY ? currentFY.id : null;
+  const stmts = [
+    { sql: `UPDATE sales_invoices SET status = 'reversed' WHERE id = ?`, params: [invId] },
+    { sql: `INSERT INTO journal_entries (entry_no, entry_date, source_type, source_id, description, status, fiscal_year_id) VALUES (?,?,'reversal',?,?,'posted',?)`, params: [revNo, todayISO(), invId, 'عكس فاتورة بيع ' + invNo, fyId] }
+  ];
+  linesRes.rows.forEach(l => {
+    stmts.push({
+      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,?,?,?,?)`,
+      params: ['$REF_1', l.account_id, l.party_id, 'عكس: ' + (l.description || ''), l.credit_minor, l.debit_minor]
+    });
+  });
+
+  const res = dbTx(stmts);
+  if (!res.ok) return toast('فشل الإلغاء: ' + res.error);
+  closeModal();
+  toast('تم إلغاء الفاتورة ' + invNo + ' بقيد عكسي');
+  if (activeTab === 'invoices') loadInvoices(true);
+  loadDashboard();
 }
 
 function doShare(mode) {
@@ -1040,8 +1177,8 @@ function saveVoucher(type) {
   const notes = document.getElementById('vNotes').value.trim();
   if (!partyId || amount <= 0) return toast('أدخل مبلغاً صحيحاً');
 
-  const no = genNo(isRec ? 'REC' : 'PAY');
-  const jeNo = genNo('JE');
+  const no = isRec ? genSeqNo('REC', 'receipts', 'receipt_no') : genSeqNo('PAY', 'payments', 'payment_no');
+  const jeNo = genSeqNo('JE', 'journal_entries', 'entry_no');
   const fyId = currentFY ? currentFY.id : null;
   const desc = (isRec ? 'سند قبض ' : 'سند صرف ') + no + (notes ? ' - ' + notes : '');
 
@@ -1087,8 +1224,8 @@ function saveAdvance() {
   const amount = toMinor(document.getElementById('advAmount').value);
   const date = document.getElementById('advDate').value || todayISO();
   if (!growerId || amount <= 0) return toast('أدخل مبلغاً صحيحاً');
-  const no = genNo('ADV');
-  const jeNo = genNo('JE');
+  const no = genSeqNo('ADV', 'grower_advances', 'advance_no');
+  const jeNo = genSeqNo('JE', 'journal_entries', 'entry_no');
   const fyId = currentFY ? currentFY.id : null;
   const desc = 'سلفة رعوي ' + no;
   const res = dbTx([
@@ -1114,6 +1251,19 @@ function saveSettings() {
 }
 
 function loadMoreScreen() {
+  const more = document.getElementById('screen-more');
+  if (more && !document.getElementById('obCard')) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'obCard';
+    card.innerHTML = `<div class="section-head" style="margin-top:0"><h2>الأرصدة الافتتاحية</h2></div>
+      <p style="font-size:12px;color:var(--muted);margin:0 0 10px 0">أدخل رصيد الصندوق الحالي أو الأرصدة السابقة للرعاة والمقوتين.</p>
+      <button class="btn btn-outline" onclick="openOpeningBalance()">+ إدخال رصيد افتتاحي</button>`;
+    const head = more.querySelector('.section-head');
+    if (head && head.nextSibling) more.insertBefore(card, head.nextSibling);
+    else more.appendChild(card);
+  }
+
   const fyRes = dbQuery('SELECT * FROM fiscal_years ORDER BY id DESC');
   const box = document.getElementById('fiscalYearsList');
   if (fyRes.ok && fyRes.rows.length) {
@@ -1169,7 +1319,7 @@ function executeCloseFiscalYear(nextYear) {
     { sql: `INSERT INTO fiscal_years (year_label, start_date, end_date, status, is_current) VALUES (?,?,?,'open',1)`, params: [nextYear, nextYear + '-01-01', nextYear + '-12-31'] }
   ];
   if (netComm > 0 && accountsMap['3100']) {
-    const closeNo = genNo('CLS');
+    const closeNo = genSeqNo('CLS', 'journal_entries', 'entry_no');
     stmts.push({
       sql: `INSERT INTO journal_entries (entry_no, entry_date, source_type, source_id, description, status, fiscal_year_id)
             VALUES (?,?,'fiscal_close',?,?,'posted',?)`,
