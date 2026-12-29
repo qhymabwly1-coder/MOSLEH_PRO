@@ -61,7 +61,7 @@
     color: #fff; box-shadow: 0 10px 24px rgba(6,53,35,0.22); text-align: center;
   }
   .hero-label { font-size: 12px; color: #D4E8DF; margin-bottom: 4px; }
-  .hero-amount { font-size: 28px; font-weight: 800; color: #fff; }
+  .hero-amount { font-size: 28px; font-weight: 800; color: #fff; direction: ltr; unicode-bidi: isolate; display: inline-block; }
   .hero-pill {
     display: inline-block; margin: 8px auto 12px auto;
     background: rgba(212,175,55,0.2); border: 1px solid var(--gold);
@@ -73,7 +73,7 @@
     border-top: 1px solid rgba(255,255,255,0.14); padding-top: 12px;
   }
   .hero-stat small { display: block; font-size: 11px; color: #CBE4D8; margin-bottom: 2px; }
-  .hero-stat strong { font-size: 15px; color: #fff; }
+  .hero-stat strong { font-size: 15px; color: #fff; direction: ltr; unicode-bidi: isolate; display: inline-block; }
   .hero-stat.due-in strong { color: #7CF5B8; }
   .hero-stat.due-out strong { color: #FFD27D; }
 
@@ -102,6 +102,7 @@
     font-size: 22px; background: #F4EFE2; color: var(--emerald);
   }
   .quick-btn span { font-size: 14px; font-weight: 700; color: var(--text); }
+  .ico svg, .n-ico svg { width: 22px; height: 22px; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none; stroke: currentColor; }
 
   .card {
     background: var(--card); border: 1px solid var(--border);
@@ -111,11 +112,11 @@
     background: var(--card); border: 1px solid var(--border); border-radius: 14px;
     padding: 12px 14px; margin-bottom: 8px; display: flex;
     justify-content: space-between; align-items: center; gap: 10px;
-    box-shadow: 0 2px 6px rgba(10,77,52,0.04);
+    box-shadow: 0 2px 6px rgba(10,77,52,0.04); cursor: pointer;
   }
   .list-item .title { font-weight: 700; font-size: 14px; color: var(--text); }
   .list-item .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .amt { font-weight: 800; font-size: 14px; white-space: nowrap; }
+  .amt { font-weight: 800; font-size: 14px; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
   .amt.in { color: var(--success); }
   .amt.out { color: var(--danger); }
   .amt.neutral { color: var(--emerald-dark); }
@@ -131,23 +132,44 @@
   }
   .input:focus, select:focus, textarea:focus { outline: none; border-color: var(--emerald); }
   .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   .btn {
     width: 100%; padding: 13px; border: none; border-radius: 12px;
     font-size: 15px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   }
   .btn-primary { background: linear-gradient(135deg, var(--emerald), var(--emerald-dark)); color: #fff; }
   .btn-gold { background: linear-gradient(135deg, var(--gold), var(--gold-dark)); color: #1A1405; }
   .btn-outline { background: #fff; border: 1.5px solid var(--emerald); color: var(--emerald); }
+  .btn-wa { background: #1EBE5D; color: #fff; padding: 10px 8px; font-size: 13px; }
+  .btn-sms { background: #0A4D34; color: #fff; padding: 10px 8px; font-size: 13px; }
+  .btn-copy { background: #F3E5AB; color: #1A1405; padding: 10px 8px; font-size: 13px; }
   .btn-sm { padding: 8px 12px; font-size: 12px; width: auto; }
 
-  .line-card {
-    background: #F8F6F0; border: 1px solid var(--border);
-    border-radius: 12px; padding: 10px; margin-bottom: 10px;
+  /* Compact Invoice Table */
+  .inv-table-wrap {
+    background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    overflow: hidden; box-shadow: var(--shadow); margin-bottom: 12px;
   }
-  .line-head {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 8px; font-size: 12px; font-weight: 700; color: var(--emerald);
+  .inv-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .inv-table th {
+    background: var(--emerald-dark); color: var(--gold-light);
+    font-size: 11px; font-weight: 700; padding: 9px 4px; text-align: center;
   }
+  .inv-table td {
+    border-top: 1px solid var(--border); padding: 6px 3px; text-align: center; vertical-align: middle;
+  }
+  .inv-table select, .inv-table input {
+    width: 100%; padding: 7px 4px; font-size: 12px; border: 1px solid var(--border);
+    border-radius: 8px; background: #FBF9F5; text-align: center;
+  }
+  .inv-table select { text-align: right; padding-right: 4px; }
+  .inv-del {
+    background: #FDECEA; color: var(--danger); border: none;
+    width: 26px; height: 26px; border-radius: 8px; font-weight: 800; cursor: pointer;
+  }
+  .ln-total-cell { font-size: 12px; font-weight: 800; color: var(--emerald-dark); direction: ltr; unicode-bidi: isolate; }
+
   .summary-box {
     background: #EEF6F2; border: 1.5px solid var(--emerald);
     border-radius: 12px; padding: 12px; margin: 12px 0;
@@ -259,10 +281,22 @@
 <main id="screen-home" class="screen active">
   <div class="section-head"><h2>الوصول السريع</h2></div>
   <div class="quick-grid">
-    <button class="quick-btn" onclick="openNewInvoice()"><div class="ico">📄</div><span>فاتورة بيع جديدة</span></button>
-    <button class="quick-btn" onclick="openVoucher('receipt')"><div class="ico">📥</div><span>سند قبض (مقوت)</span></button>
-    <button class="quick-btn" onclick="openVoucher('payment')"><div class="ico">📤</div><span>سند صرف (رعوي)</span></button>
-    <button class="quick-btn" onclick="openAdvance()"><div class="ico">💰</div><span>سلفة رعوي</span></button>
+    <button class="quick-btn" onclick="openNewInvoice()">
+      <div class="ico" style="color:#B08D26;background:#FBF5E4"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+      <span>فاتورة بيع جديدة</span>
+    </button>
+    <button class="quick-btn" onclick="openVoucher('receipt')">
+      <div class="ico" style="color:#0E7A4D;background:#E8F6EF"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg></div>
+      <span>سند قبض (مقوت)</span>
+    </button>
+    <button class="quick-btn" onclick="openVoucher('payment')">
+      <div class="ico" style="color:#B08D26;background:#FBF5E4"><svg viewBox="0 0 24 24"><path d="M12 15V3"/><polyline points="17 8 12 3 7 8"/><path d="M5 20h14"/></svg></div>
+      <span>سند صرف (رعوي)</span>
+    </button>
+    <button class="quick-btn" onclick="openAdvance()">
+      <div class="ico" style="color:#0A4D34;background:#E8F2EE"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M16 12h2"/></svg></div>
+      <span>سلفة رعوي</span>
+    </button>
   </div>
   <div class="section-head">
     <h2>آخر العمليات</h2>
@@ -285,7 +319,7 @@
 
 <section id="screen-new-invoice" class="screen">
   <div class="section-head">
-    <h2>فاتورة بيع جديدة (رعوي ← مقوتين)</h2>
+    <h2>فاتورة بيع جديدة</h2>
     <button class="link-btn" onclick="switchTab('home')">إلغاء</button>
   </div>
   <div class="card">
@@ -303,10 +337,23 @@
     </div>
   </div>
   <div class="section-head">
-    <h2>المقوتون (سطور البيع الفعلي)</h2>
+    <h2>المقوتون</h2>
     <button class="btn btn-outline btn-sm" onclick="addInvoiceLine()">+ إضافة مقوت</button>
   </div>
-  <div id="invLinesContainer"></div>
+  <div class="inv-table-wrap">
+    <table class="inv-table">
+      <thead>
+        <tr>
+          <th style="width:34%">المقوت</th>
+          <th style="width:16%">الكمية</th>
+          <th style="width:20%">السعر</th>
+          <th style="width:20%">الإجمالي</th>
+          <th style="width:10%"></th>
+        </tr>
+      </thead>
+      <tbody id="invLinesBody"></tbody>
+    </table>
+  </div>
   <div class="summary-box">
     <div class="summary-row"><span>إجمالي المبيعات</span><strong id="sumGross">0 ر.ي</strong></div>
     <div class="summary-row"><span>إيراد الصلحة (العمولة)</span><strong id="sumComm">0 ر.ي</strong></div>
@@ -370,13 +417,24 @@
 </div>
 
 <nav class="bottom-nav">
-  <button class="nav-item active" id="nav-home" onclick="switchTab('home')"><span class="n-ico">⌂</span><span>الرئيسية</span></button>
-  <button class="nav-item" id="nav-invoices" onclick="switchTab('invoices')"><span class="n-ico">▤</span><span>الفواتير</span></button>
+  <button class="nav-item active" id="nav-home" onclick="switchTab('home')">
+    <span class="n-ico"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
+    <span>الرئيسية</span>
+  </button>
+  <button class="nav-item" id="nav-invoices" onclick="switchTab('invoices')">
+    <span class="n-ico"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
+    <span>الفواتير</span>
+  </button>
   <div class="fab-wrap"><button class="fab" onclick="openQuickMenu()">+</button></div>
-  <button class="nav-item" id="nav-parties" onclick="switchTab('parties')"><span class="n-ico">◫</span><span>الحسابات</span></button>
-  <button class="nav-item" id="nav-more" onclick="switchTab('more')"><span class="n-ico">⋯</span><span>المزيد</span></button>
+  <button class="nav-item" id="nav-parties" onclick="switchTab('parties')">
+    <span class="n-ico"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+    <span>الحسابات</span>
+  </button>
+  <button class="nav-item" id="nav-more" onclick="switchTab('more')">
+    <span class="n-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/><circle cx="5" cy="12" r="1.5" fill="currentColor"/></svg></span>
+    <span>المزيد</span>
+  </button>
 </nav>
-
 <script>
 const PAGE_SIZE = 30;
 let activeTab = 'home';
@@ -388,7 +446,7 @@ let partiesCache = [];
 let partyFilter = 'all';
 let partyOffset = 0;
 let invoiceOffset = 0;
-let invLineCounter = 0;
+let currentShare = { phone: '', text: '' };
 
 const hasBridge = () => typeof window.MoslehDB !== 'undefined';
 
@@ -426,15 +484,10 @@ function openModal(title, html) {
   document.getElementById('modalBg').classList.add('open');
 }
 function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
-
-function hasCoreAccounts() {
-  return !!(accountsMap['1000'] && accountsMap['1100'] && accountsMap['2000'] && accountsMap['4000']);
-}
+const hasCoreAccounts = () => !!(accountsMap['1000'] && accountsMap['1100'] && accountsMap['2000'] && accountsMap['4000']);
 
 function initApp() {
-  if (!hasBridge()) {
-    document.getElementById('statusText').textContent = 'وضع المعاينة (افتح داخل تطبيق أندرويد)';
-  }
+  if (!hasBridge()) document.getElementById('statusText').textContent = 'وضع المعاينة (افتح داخل تطبيق أندرويد)';
   loadSystemMetadata();
   loadDashboard();
 }
@@ -488,17 +541,28 @@ window.goHomeFromAndroidBack = function() {
 function openQuickMenu() {
   openModal('إضافة عملية سريعة', `
     <div class="quick-grid">
-      <button class="quick-btn" onclick="closeModal();openNewInvoice()"><div class="ico">📄</div><span>فاتورة بيع</span></button>
-      <button class="quick-btn" onclick="closeModal();openVoucher('receipt')"><div class="ico">📥</div><span>سند قبض</span></button>
-      <button class="quick-btn" onclick="closeModal();openVoucher('payment')"><div class="ico">📤</div><span>سند صرف</span></button>
-      <button class="quick-btn" onclick="closeModal();openAddParty()"><div class="ico">👤</div><span>رعوي / مقوت</span></button>
+      <button class="quick-btn" onclick="closeModal();openNewInvoice()">
+        <div class="ico" style="color:#B08D26;background:#FBF5E4"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+        <span>فاتورة بيع</span>
+      </button>
+      <button class="quick-btn" onclick="closeModal();openVoucher('receipt')">
+        <div class="ico" style="color:#0E7A4D;background:#E8F6EF"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg></div>
+        <span>سند قبض</span>
+      </button>
+      <button class="quick-btn" onclick="closeModal();openVoucher('payment')">
+        <div class="ico" style="color:#B08D26;background:#FBF5E4"><svg viewBox="0 0 24 24"><path d="M12 15V3"/><polyline points="17 8 12 3 7 8"/><path d="M5 20h14"/></svg></div>
+        <span>سند صرف</span>
+      </button>
+      <button class="quick-btn" onclick="closeModal();openAddParty()">
+        <div class="ico" style="color:#0A4D34;background:#E8F2EE"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg></div>
+        <span>رعوي / مقوت</span>
+      </button>
     </div>
   `);
 }
 
 function loadDashboard() {
   const fyId = currentFY ? currentFY.id : 0;
-  // الأرصدة الدائمة (1000, 1100, 2000) تُجمع من كل القيود المرحّلة؛ إيراد الصلحة (4000) للسنة النشطة فقط
   const permRes = dbQuery(`
     SELECT a.account_code,
            COALESCE(SUM(CASE WHEN a.normal_side='debit' THEN jl.debit_minor - jl.credit_minor ELSE jl.credit_minor - jl.debit_minor END), 0) AS bal
@@ -532,7 +596,7 @@ function loadDashboard() {
   document.getElementById('dashCommission').textContent = fmt(comm);
 
   const recRes = dbQuery(`
-    SELECT je.entry_date, je.description, je.source_type,
+    SELECT je.entry_date, je.description, je.source_type, je.source_id,
            COALESCE(SUM(jl.debit_minor), 0) AS total_amt
     FROM journal_entries je
     JOIN journal_lines jl ON jl.journal_entry_id = je.id
@@ -550,7 +614,8 @@ function loadDashboard() {
   box.innerHTML = recRes.rows.map(r => {
     const cls = r.source_type === 'receipt' ? 'in' : (r.source_type === 'payment' || r.source_type === 'advance' ? 'out' : 'neutral');
     const sign = r.source_type === 'receipt' ? '+' : (r.source_type === 'payment' || r.source_type === 'advance' ? '-' : '');
-    return `<div class="list-item">
+    const click = r.source_type === 'sales_invoice' ? `onclick="openInvoiceDetails(${r.source_id})"` : '';
+    return `<div class="list-item" ${click}>
       <div><div class="title">${esc(r.description || r.source_type)}</div><div class="sub">${esc(r.entry_date)}</div></div>
       <div class="amt ${cls}">${sign}${fmt(r.total_amt)} ر.ي</div>
     </div>`;
@@ -590,7 +655,8 @@ function loadParties(reset) {
   const html = res.rows.map(p => {
     const typeLabel = p.party_type === 'grower' ? 'رعوي' : (p.party_type === 'buyer' ? 'مقوت' : 'رعوي ومقوت');
     const balTxt = p.party_type === 'buyer'
-      ? `عليه: ${fmt(p.buyer_bal)} ر.ي` : (p.party_type === 'grower' ? `له: ${fmt(p.grower_bal)} ر.ي` : `له: ${fmt(p.grower_bal)} \vert{} عليه: ${fmt(p.buyer_bal)}`);
+      ? `عليه: ${fmt(p.buyer_bal)} ر.ي`
+      : (p.party_type === 'grower' ? `له: ${fmt(p.grower_bal)} ر.ي` : `له: ${fmt(p.grower_bal)} | عليه: ${fmt(p.buyer_bal)}`);
     return `<div class="list-item" data-id="${p.id}" data-name="${esc(p.full_name)}" onclick="openPartyStatement(this.dataset.id, this.dataset.name)">
       <div>
         <div class="title">${esc(p.full_name)} <span class="badge">${typeLabel}</span></div>
@@ -607,6 +673,9 @@ function loadParties(reset) {
 function openAddParty() {
   openModal('إضافة رعوي أو مقوت', `
     <div class="form-group">
+      <button type="button" class="btn btn-outline" onclick="pickContactForParty()">استيراد من جهات الاتصال</button>
+    </div>
+    <div class="form-group">
       <label>نوع الطرف *</label>
       <select id="pType">
         <option value="grower">رعوي (صاحب محصول)</option>
@@ -619,6 +688,22 @@ function openAddParty() {
     <button class="btn btn-primary" onclick="saveParty()">حفظ الطرف</button>
   `);
 }
+
+function pickContactForParty() {
+  if (hasBridge() && typeof window.MoslehDB.pickContact === 'function') {
+    window.MoslehDB.pickContact();
+  } else {
+    toast('الاستيراد متاح داخل تطبيق أندرويد فقط');
+  }
+}
+
+window.onContactPicked = function(name, phone) {
+  const nEl = document.getElementById('pName');
+  const pEl = document.getElementById('pPhone');
+  if (nEl && name) nEl.value = name.trim();
+  if (pEl && phone) pEl.value = String(phone).replace(/[\s\-()]/g, '');
+  toast('تم جلب جهة الاتصال');
+};
 
 function saveParty() {
   const type = document.getElementById('pType').value;
@@ -649,7 +734,7 @@ function openPartyStatement(partyId, name) {
     <div class="list-item">
       <div>
         <div class="title">${esc(r.description || r.account_name)}</div>
-        <div class="sub">${esc(r.entry_date)} —${esc(r.account_name)}</div>
+        <div class="sub">${esc(r.entry_date)} — ${esc(r.account_name)}</div>
       </div>
       <div style="text-align:left;font-size:12px">
         ${r.debit_minor > 0 ? `<div class="amt out">مدين: ${fmt(r.debit_minor)}</div>` : ''}
@@ -675,8 +760,7 @@ function openNewInvoice() {
   document.getElementById('invMarketExp').value = 0;
   document.getElementById('invAdvanceDed').value = 0;
   document.getElementById('invNotes').value = '';
-  document.getElementById('invLinesContainer').innerHTML = '';
-  invLineCounter = 0;
+  document.getElementById('invLinesBody').innerHTML = '';
   addInvoiceLine();
   switchTab('new-invoice');
 }
@@ -685,38 +769,33 @@ function addInvoiceLine() {
   const buyers = partiesCache.filter(p => p.party_type === 'buyer' || p.party_type === 'both');
   const buyerOpts = buyers.length
     ? buyers.map(b => `<option value="${b.id}">${esc(b.full_name)}</option>`).join('')
-    : '<option value="">لا يوجد مقوتون</option>';
-  const idx = ++invLineCounter;
-  const html = `
-    <div class="line-card" id="inv-line-${idx}">
-      <div class="line-head">
-        <span>سطر #${idx}</span>${idx > 1 ? `<button class="link-btn" style="color:var(--danger)" onclick="document.getElementById('inv-line-${idx}').remove();recalcInvoice()">حذف</button>` : ''}
-      </div>
-      <div class="form-group"><label>المقوت (المشتري)</label><select class="ln-buyer">${buyerOpts}</select></div>
-      <div class="row-2">
-        <div class="form-group"><label>الصنف (اختياري)</label><input type="text" class="input ln-item" placeholder="مثال: أرحبي"></div>
-        <div class="form-group"><label>الوحدة</label><input type="text" class="input ln-unit" value="${esc(defaultUnit)}"></div>
-      </div>
-      <div class="row-2">
-        <div class="form-group"><label>الكمية</label><input type="number" step="0.5" class="input ln-qty" value="1" oninput="recalcInvoice()"></div>
-        <div class="form-group"><label>سعر الوحدة (ر.ي)</label><input type="number" class="input ln-price" value="0" oninput="recalcInvoice()"></div>
-      </div>
-      <div style="text-align:left;font-size:12px;font-weight:700;color:var(--emerald-dark)">
-        إجمالي السطر: <span class="ln-total">0</span> ر.ي
-      </div>
-    </div>
+    : '<option value="">لا يوجد</option>';
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><select class="ln-buyer">${buyerOpts}</select></td>
+    <td><input type="number" step="0.5" class="ln-qty" value="1" oninput="recalcInvoice()"></td>
+    <td><input type="number" class="ln-price" value="0" oninput="recalcInvoice()"></td>
+    <td class="ln-total-cell ln-total">0</td>
+    <td><button type="button" class="inv-del" onclick="removeInvoiceLine(this)">✕</button></td>
   `;
-  document.getElementById('invLinesContainer').insertAdjacentHTML('beforeend', html);
+  document.getElementById('invLinesBody').appendChild(tr);
+  recalcInvoice();
+}
+
+function removeInvoiceLine(btn) {
+  const tbody = document.getElementById('invLinesBody');
+  if (tbody.children.length <= 1) return toast('يجب بقاء سطر واحد على الأقل');
+  btn.closest('tr').remove();
   recalcInvoice();
 }
 
 function recalcInvoice() {
   let gross = 0;
-  document.querySelectorAll('.line-card').forEach(card => {
-    const qty = parseFloat(card.querySelector('.ln-qty').value) || 0;
-    const price = parseFloat(card.querySelector('.ln-price').value) || 0;
+  document.querySelectorAll('#invLinesBody tr').forEach(tr => {
+    const qty = parseFloat(tr.querySelector('.ln-qty').value) || 0;
+    const price = parseFloat(tr.querySelector('.ln-price').value) || 0;
     const lineTot = Math.round(qty * price);
-    card.querySelector('.ln-total').textContent = fmt(lineTot);
+    tr.querySelector('.ln-total').textContent = fmt(lineTot);
     gross += lineTot;
   });
   const rate = parseFloat(document.getElementById('invCommRate').value) || 0;
@@ -744,16 +823,14 @@ function saveInvoice() {
 
   const lines = [];
   let gross = 0;
-  document.querySelectorAll('.line-card').forEach((card, idx) => {
-    const buyerId = Number(card.querySelector('.ln-buyer').value);
-    const qty = parseFloat(card.querySelector('.ln-qty').value) || 0;
-    const price = toMinor(card.querySelector('.ln-price').value);
-    const item = card.querySelector('.ln-item').value.trim();
-    const unit = card.querySelector('.ln-unit').value.trim() || defaultUnit;
+  document.querySelectorAll('#invLinesBody tr').forEach((tr, idx) => {
+    const buyerId = Number(tr.querySelector('.ln-buyer').value);
+    const qty = parseFloat(tr.querySelector('.ln-qty').value) || 0;
+    const price = toMinor(tr.querySelector('.ln-price').value);
     if (buyerId && qty > 0 && price > 0) {
       const lineGross = Math.round(qty * price);
       gross += lineGross;
-      lines.push({ lineNo: idx + 1, buyerId, item, unit, qty, price, lineGross });
+      lines.push({ lineNo: idx + 1, buyerId, qty, price, lineGross });
     }
   });
 
@@ -766,14 +843,12 @@ function saveInvoice() {
   const entryNo = genNo('JE');
   const fyId = currentFY ? currentFY.id : null;
 
-  const stmts = [];
-  stmts.push({
+  const stmts = [{
     sql: `INSERT INTO sales_invoices (invoice_no, invoice_date, grower_id, status, notes, posted_at, fiscal_year_id)
           VALUES (?,?,?,'posted',?,datetime('now'),?)`,
     params: [invNo, date, growerId, notes, fyId]
-  });
+  }];
 
-  // توزيع الخصومات بالتتابع حتى لا يصبح أي سطر سالباً
   let remComm = comm, remExp = marketExp, remAdv = advDed;
   lines.forEach(l => {
     let avail = l.lineGross;
@@ -782,8 +857,8 @@ function saveInvoice() {
     const la = Math.min(avail, remAdv);  avail -= la; remAdv -= la;
     stmts.push({
       sql: `INSERT INTO sales_lines (invoice_id, line_no, buyer_id, item_description, quantity, unit_name, unit_price_minor, gross_amount_minor, commission_rate, commission_amount_minor, market_expense_minor, grower_advance_deduction_minor, net_grower_due_minor)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      params: ['$REF_0', l.lineNo, l.buyerId, l.item, String(l.qty), l.unit, l.price, l.lineGross, rate, lc, le, la, avail]
+            VALUES (?,?,?,'',?,?,?,?,?,?,?,?,?)`,
+      params: ['$REF_0', l.lineNo, l.buyerId, String(l.qty), defaultUnit, l.price, l.lineGross, rate, lc, le, la, avail]
     });
   });
 
@@ -796,39 +871,14 @@ function saveInvoice() {
 
   lines.forEach(l => {
     stmts.push({
-      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor)
-            VALUES (?,?,?,?,?,0)`,
+      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,?,?,?,0)`,
       params: [jeRef, accountsMap['1100'], l.buyerId, 'مشتريات ' + invNo, l.lineGross]
     });
   });
-  if (netGrower > 0) {
-    stmts.push({
-      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor)
-            VALUES (?,?,?,?,0,?)`,
-      params: [jeRef, accountsMap['2000'], growerId, 'صافي مستحقات ' + invNo, netGrower]
-    });
-  }
-  if (comm > 0) {
-    stmts.push({
-      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor)
-            VALUES (?,?,NULL,?,0,?)`,
-      params: [jeRef, accountsMap['4000'], 'إيراد صلحة ' + invNo, comm]
-    });
-  }
-  if (marketExp > 0) {
-    stmts.push({
-      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor)
-            VALUES (?,?,NULL,?,0,?)`,
-      params: [jeRef, accountsMap['2100'], 'مصاريف سوق ' + invNo, marketExp]
-    });
-  }
-  if (advDed > 0) {
-    stmts.push({
-      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor)
-            VALUES (?,?,?,?,0,?)`,
-      params: [jeRef, accountsMap['1200'], growerId, 'استرداد سلفة ' + invNo, advDed]
-    });
-  }
+  if (netGrower > 0) stmts.push({ sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,?,?,0,?)`, params: [jeRef, accountsMap['2000'], growerId, 'صافي مستحقات ' + invNo, netGrower] });
+  if (comm > 0) stmts.push({ sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,NULL,?,0,?)`, params: [jeRef, accountsMap['4000'], 'إيراد صلحة ' + invNo, comm] });
+  if (marketExp > 0) stmts.push({ sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,NULL,?,0,?)`, params: [jeRef, accountsMap['2100'], 'مصاريف سوق ' + invNo, marketExp] });
+  if (advDed > 0) stmts.push({ sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,?,?,0,?)`, params: [jeRef, accountsMap['1200'], growerId, 'استرداد سلفة ' + invNo, advDed] });
 
   const res = dbTx(stmts);
   if (!res.ok) return toast('فشل الحفظ: ' + res.error);
@@ -859,10 +909,10 @@ function loadInvoices(reset) {
     return;
   }
   const html = res.rows.map(r => `
-    <div class="list-item">
+    <div class="list-item" onclick="openInvoiceDetails(${r.id})">
       <div>
         <div class="title">${esc(r.grower_name)}</div>
-        <div class="sub">${esc(r.invoice_no)} —${esc(r.invoice_date)}</div>
+        <div class="sub">${esc(r.invoice_no)} — ${esc(r.invoice_date)}</div>
       </div>
       <div class="amt neutral">${fmt(r.gross_total)} ر.ي</div>
     </div>
@@ -870,6 +920,98 @@ function loadInvoices(reset) {
   box.insertAdjacentHTML('beforeend', html);
   invoiceOffset += res.rows.length;
   document.getElementById('invoicesMoreBtn').style.display = res.rows.length === PAGE_SIZE ? 'block' : 'none';
+}
+
+function openInvoiceDetails(invoiceId) {
+  const hRes = dbQuery(`
+    SELECT si.invoice_no, si.invoice_date, si.notes, p.full_name AS grower_name, p.phone AS grower_phone
+    FROM sales_invoices si
+    JOIN parties p ON p.id = si.grower_id
+    WHERE si.id = ? LIMIT 1
+  `, [invoiceId]);
+  if (!hRes.ok || !hRes.rows.length) return toast('تعذر فتح الفاتورة');
+  const h = hRes.rows[0];
+
+  const lRes = dbQuery(`
+    SELECT sl.quantity, sl.unit_price_minor, sl.gross_amount_minor, sl.commission_amount_minor,
+           sl.market_expense_minor, sl.grower_advance_deduction_minor, sl.net_grower_due_minor,
+           p.full_name AS buyer_name
+    FROM sales_lines sl
+    JOIN parties p ON p.id = sl.buyer_id
+    WHERE sl.invoice_id = ?
+    ORDER BY sl.line_no ASC
+  `, [invoiceId]);
+  const lines = lRes.ok ? lRes.rows : [];
+
+  let gross = 0, comm = 0, exp = 0, adv = 0, net = 0;
+  lines.forEach(l => {
+    gross += Number(l.gross_amount_minor || 0);
+    comm += Number(l.commission_amount_minor || 0);
+    exp += Number(l.market_expense_minor || 0);
+    adv += Number(l.grower_advance_deduction_minor || 0);
+    net += Number(l.net_grower_due_minor || 0);
+  });
+
+  const linesText = lines.map(l => `- ${l.buyer_name}: ${l.quantity} × ${fmt(l.unit_price_minor)} = ${fmt(l.gross_amount_minor)} ر.ي`).join('\n');
+  const shareText = [
+    `*فاتورة بيع - المصلح برو*`,
+    `رقم الفاتورة: ${h.invoice_no}`,
+    `التاريخ: ${h.invoice_date}`,
+    `الرعوي: ${h.grower_name}`,
+    `----------------`,
+    linesText,
+    `----------------`,
+    `الإجمالي: ${fmt(gross)} ر.ي`,
+    comm > 0 ? `الصلحة: ${fmt(comm)} ر.ي` : '',
+    exp > 0 ? `مصاريف السوق: ${fmt(exp)} ر.ي` : '',
+    adv > 0 ? `خصم السلفة: ${fmt(adv)} ر.ي` : '',
+    `*صافي حق الرعوي: ${fmt(net)} ر.ي*`,
+    h.notes ? `ملاحظات: ${h.notes}` : ''
+  ].filter(Boolean).join('\n');
+
+  currentShare = { phone: h.grower_phone || '', text: shareText };
+
+  const rowsHtml = lines.map(l => `
+    <tr>
+      <td style="text-align:right;padding:7px 6px;font-size:12px">${esc(l.buyer_name)}</td>
+      <td style="font-size:12px">${esc(l.quantity)}</td>
+      <td style="font-size:12px;direction:ltr">${fmt(l.unit_price_minor)}</td>
+      <td class="ln-total-cell">${fmt(l.gross_amount_minor)}</td>
+    </tr>
+  `).join('');
+
+  openModal('تفاصيل الفاتورة ' + h.invoice_no, `
+    <div class="card" style="padding:10px 12px;font-size:13px;line-height:1.7">
+      <div><strong>الرعوي:</strong> ${esc(h.grower_name)}</div>
+      <div><strong>التاريخ:</strong> ${esc(h.invoice_date)}</div>
+      ${h.grower_phone ? `<div><strong>الهاتف:</strong> <span dir="ltr">${esc(h.grower_phone)}</span></div>` : ''}
+    </div>
+    <div class="inv-table-wrap">
+      <table class="inv-table">
+        <thead><tr><th style="width:40%">المقوت</th><th style="width:18%">الكمية</th><th style="width:20%">السعر</th><th style="width:22%">الإجمالي</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+    <div class="summary-box">
+      <div class="summary-row"><span>إجمالي المبيعات</span><strong>${fmt(gross)} ر.ي</strong></div>
+      <div class="summary-row"><span>الصلحة</span><strong>${fmt(comm)} ر.ي</strong></div>
+      <div class="summary-row"><span>مصاريف السوق</span><strong>${fmt(exp)} ر.ي</strong></div>
+      <div class="summary-row"><span>خصم السلفة</span><strong>${fmt(adv)} ر.ي</strong></div>
+      <div class="summary-row total"><span>صافي حق الرعوي</span><span>${fmt(net)} ر.ي</span></div>
+    </div>
+    <div class="row-3">
+      <button class="btn btn-wa" onclick="doShare('wa')">واتساب</button>
+      <button class="btn btn-sms" onclick="doShare('sms')">رسالة نصية</button>
+      <button class="btn btn-copy" onclick="doShare('copy')">نسخ</button>
+    </div>
+  `);
+}
+
+function doShare(mode) {
+  if (!hasBridge()) return toast('المشاركة متاحة داخل تطبيق أندرويد فقط');
+  if (mode === 'wa') window.MoslehDB.shareWhatsApp(currentShare.phone, currentShare.text);
+  else if (mode === 'sms') window.MoslehDB.sendSms(currentShare.phone, currentShare.text);
+  else if (mode === 'copy') { window.MoslehDB.copyText(currentShare.text); toast('تم نسخ نص الفاتورة'); }
 }
 
 function openVoucher(type) {
@@ -903,27 +1045,21 @@ function saveVoucher(type) {
   const fyId = currentFY ? currentFY.id : null;
   const desc = (isRec ? 'سند قبض ' : 'سند صرف ') + no + (notes ? ' - ' + notes : '');
 
-  const stmts = [
+  const res = dbTx([
     {
       sql: isRec
         ? `INSERT INTO receipts (receipt_no, party_id, receipt_date, amount_minor, notes, status, fiscal_year_id) VALUES (?,?,?,?,?,'posted',?)`
         : `INSERT INTO payments (payment_no, party_id, payment_date, amount_minor, notes, status, fiscal_year_id) VALUES (?,?,?,?,?,'posted',?)`,
       params: [no, partyId, date, amount, notes, fyId]
     },
-    {
-      sql: `INSERT INTO journal_entries (entry_no, entry_date, source_type, source_id, description, status, fiscal_year_id)
-            VALUES (?,?,?,?,?,'posted',?)`,
-      params: [jeNo, date, type, '$REF_0', desc, fyId]
-    },
+    { sql: `INSERT INTO journal_entries (entry_no, entry_date, source_type, source_id, description, status, fiscal_year_id) VALUES (?,?,?,?,?,'posted',?)`, params: [jeNo, date, type, '$REF_0', desc, fyId] },
     isRec
       ? { sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,NULL,?,?,0)`, params: ['$REF_1', accountsMap['1000'], desc, amount] }
       : { sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,?,?,?,0)`, params: ['$REF_1', accountsMap['2000'], partyId, desc, amount] },
     isRec
       ? { sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,?,?,0,?)`, params: ['$REF_1', accountsMap['1100'], partyId, desc, amount] }
       : { sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,NULL,?,0,?)`, params: ['$REF_1', accountsMap['1000'], desc, amount] }
-  ];
-
-  const res = dbTx(stmts);
+  ]);
   if (!res.ok) return toast('فشل الحفظ: ' + res.error);
   closeModal();
   toast('تم حفظ السند ' + no);
@@ -1039,14 +1175,8 @@ function executeCloseFiscalYear(nextYear) {
             VALUES (?,?,'fiscal_close',?,?,'posted',?)`,
       params: [closeNo, todayISO(), currentFY.id, 'قيد إقفال إيراد الصلحة سنة ' + currentFY.year_label, currentFY.id]
     });
-    stmts.push({
-      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,NULL,?,?,0)`,
-      params: ['$REF_2', accountsMap['4000'], 'إقفال إيراد الصلحة', netComm]
-    });
-    stmts.push({
-      sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,NULL,?,0,?)`,
-      params: ['$REF_2', accountsMap['3100'], 'ترحيل للأرباح المدورة', netComm]
-    });
+    stmts.push({ sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,NULL,?,?,0)`, params: ['$REF_2', accountsMap['4000'], 'إقفال إيراد الصلحة', netComm] });
+    stmts.push({ sql: `INSERT INTO journal_lines (journal_entry_id, account_id, party_id, description, debit_minor, credit_minor) VALUES (?,?,NULL,?,0,?)`, params: ['$REF_2', accountsMap['3100'], 'ترحيل للأرباح المدورة', netComm] });
   }
 
   const res = dbTx(stmts);
