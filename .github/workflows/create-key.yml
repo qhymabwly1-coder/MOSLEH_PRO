@@ -1,0 +1,33 @@
+name: Create Signing Key
+
+on:
+  workflow_dispatch:
+
+jobs:
+  make-key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Generate Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore mosleh-release.jks \
+            -alias mosleh \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass Mosleh@2026 \
+            -keypass Mosleh@2026 \
+            -dname "CN=Mosleh Pro, O=Mosleh, L=Sanaa, C=YE"
+          base64 -w 0 mosleh-release.jks > keystore_base64.txt
+      - name: Upload Key
+        uses: actions/upload-artifact@v4
+        with:
+          name: mosleh-signing-key
+          path: |
+            mosleh-release.jks
+            keystore_base64.txt
