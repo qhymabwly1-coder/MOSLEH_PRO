@@ -5,12 +5,15 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Color;
+import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.provider.ContactsContract;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -37,6 +40,8 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private SQLiteDatabase db;
+    private boolean isExternalPickerOpen = false;
+    private CancellationSignal biometricCancellationSignal;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -60,6 +65,39 @@ public class MainActivity extends Activity {
 
         setContentView(webView);
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (!isExternalPickerOpen && webView != null) {
+            webView.evaluateJavascript(
+                    "if(typeof window.onAppPaused==='function'){window.onAppPaused();}", null
+            );
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (isExternalPickerOpen) {
+            isExternalPickerOpen = false;
+        } else if (webView != null) {
+            webView.evaluateJavascript(
+                    "if(typeof window.onAppResumed==='function'){window.onAppResumed();}", null
+            );
+        }
+    }
+
+    private void notifyBiometricResult(String status, String message) {
+        runOnUiThread(() -> {
+            if (webView != null) {
+                String js = "if(typeof window.onBiometricResult==='function'){window.onBiometricResult("
+                        + JSONObject.quote(status) + ","
+                        + JSONObject.quote(message != null ? message : "") + ");}";
+                webView.evaluateJavascript(js, null);
+            }
+        });
     }
 
     private void initializeDatabase() {
@@ -206,6 +244,64 @@ public class MainActivity extends Activity {
     private class MoslehDbBridge {
 
         @JavascriptInterface
+        public boolean isBiometricAvailable() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                return false;
+            }
+            return getPackageManager().hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+                    || getPackageManager().hasSystemFeature(PackageManager.FEATURE_FACE);
+        }
+
+        @JavascriptInterface
+        public void authenticateBiometric(String title, String subtitle, String negativeText) {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                    notifyBiometricResult("unavailable", "الجهاز لا يدعم البصمة المدمجة");
+                    return;
+                }
+                try {
+                    if (biometricCancellationSignal != null) {
+                        biometricCancellationSignal.cancel();
+                    }
+                    biometricCancellationSignal = new CancellationSignal();
+
+                    BiometricPrompt prompt = new BiometricPrompt.Builder(MainActivity.this)
+                            .setTitle(title != null && !title.isEmpty() ? title : "المصلح برو")
+                            .setSubtitle(subtitle != null && !subtitle.isEmpty() ? subtitle : "ضع إصبعك لفتح التطبيق")
+                            .setNegativeButton(
+                                    negativeText != null && !negativeText.isEmpty() ? negativeText : "استخدام الرمز",
+                                    getMainExecutor(),
+                                    (dialog, which) -> notifyBiometricResult("cancel", "")
+                            )
+                            .build();
+
+                    prompt.authenticate(
+                            biometricCancellationSignal,
+                            getMainExecutor(),
+                            new BiometricPrompt.AuthenticationCallback() {
+                                @Override
+                                public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                                    notifyBiometricResult("success", "");
+                                }
+
+                                @Override
+                                public void onAuthenticationError(int errorCode, CharSequence errString) {
+                                    notifyBiometricResult("error", errString != null ? errString.toString() : "");
+                                }
+
+                                @Override
+                                public void onAuthenticationFailed() {
+                                    notifyBiometricResult("failed", "البصمة غير مطابقة");
+                                }
+                            }
+                    );
+                } catch (Exception e) {
+                    notifyBiometricResult("error", e.getMessage());
+                }
+            });
+        }
+
+        @JavascriptInterface
         public String query(String sql, String paramsJson) {
             synchronized (dbLock) {
                 JSONObject response = new JSONObject();
@@ -342,9 +438,11 @@ public class MainActivity extends Activity {
         public void pickContact() {
             runOnUiThread(() -> {
                 try {
+                    isExternalPickerOpen = true;
                     Intent intent = new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
                     startActivityForResult(intent, REQ_PICK_CONTACT);
                 } catch (Exception ignored) {
+                    isExternalPickerOpen = false;
                 }
             });
         }
@@ -490,6 +588,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (biometricCancellationSignal != null) {
+            biometricCancellationSignal.cancel();
+        }
         synchronized (dbLock) {
             if (db != null && db.isOpen()) {
                 db.close();
