@@ -42,6 +42,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -54,7 +55,7 @@ import java.util.Set;
 
 /**
  * MOSLEH PRO main activity with SQLite bridge, biometrics, SAF backup/restore,
- * printing, sharing, and batched bulk contacts import.
+ * printing, sharing, CSV export, dialer, and batched bulk contacts import.
  */
 public class MainActivity extends Activity {
     private static final String DATABASE_NAME = "mosleh_pro.db";
@@ -287,7 +288,6 @@ public class MainActivity extends Activity {
                 addColumnIfMissing(database, "parties", "contact_id", "TEXT NOT NULL DEFAULT ''");
                 addColumnIfMissing(database, "parties", "normalized_phone", "TEXT NOT NULL DEFAULT ''");
 
-                // Backfill normalized_phone for existing parties
                 try (Cursor c = database.rawQuery(
                         "SELECT id, phone FROM parties WHERE phone IS NOT NULL AND phone != '' AND (normalized_phone IS NULL OR normalized_phone = '')",
                         null)) {
@@ -310,6 +310,35 @@ public class MainActivity extends Activity {
                 database.execSQL(
                         "INSERT OR REPLACE INTO schema_migrations(version, description) " +
                         "VALUES (5, 'Add alt_phones, contact_id, normalized_phone and indexes to parties for bulk contacts import')"
+                );
+                database.setTransactionSuccessful();
+            } finally {
+                database.endTransaction();
+            }
+        }
+
+        if (currentVersion < 6) {
+            database.beginTransaction();
+            try {
+                addColumnIfMissing(database, "parties", "credit_limit_minor", "INTEGER NOT NULL DEFAULT 0");
+                addColumnIfMissing(database, "parties", "archived_before_entry_id", "INTEGER NOT NULL DEFAULT 0");
+                database.execSQL(
+                        "CREATE TABLE IF NOT EXISTS party_settlements (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                        "party_id INTEGER NOT NULL REFERENCES parties(id)," +
+                        "settlement_type TEXT NOT NULL," +
+                        "settlement_date TEXT NOT NULL," +
+                        "amount_minor INTEGER NOT NULL DEFAULT 0," +
+                        "journal_entry_id INTEGER," +
+                        "notes TEXT NOT NULL DEFAULT ''," +
+                        "is_undone INTEGER NOT NULL DEFAULT 0," +
+                        "created_at TEXT NOT NULL DEFAULT (datetime('now'))" +
+                        ")"
+                );
+                database.execSQL("CREATE INDEX IF NOT EXISTS idx_party_settlements_party ON party_settlements(party_id, is_undone)");
+                database.execSQL(
+                        "INSERT OR REPLACE INTO schema_migrations(version, description) " +
+                        "VALUES (6, 'Add credit limit, archived ledger page marker, and party_settlements log')"
                 );
                 database.setTransactionSuccessful();
             } finally {
@@ -433,6 +462,94 @@ public class MainActivity extends Activity {
     }
 
     private class MoslehDbBridge {
+
+        @JavascriptInterface
+        public void dialPhone(String phone) {
+            runOnUiThread(() -> {
+                try {
+                    String clean = phone != null ? phone.replaceAll("[^0-9+]", "") : "";
+                    if (clean.isEmpty()) return;
+                    isExternalPickerOpen = true;
+                    Intent intent = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + clean));
+                    startActivity(intent);
+                } catch (Exception ignored) {
+                    isExternalPickerOpen = false;
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void shareCsvFile(String csvContent, String fileName) {
+            new Thread(() -> {
+                try {
+                    String safeName = (fileName != null && !fileName.trim().isEmpty())
+                            ? fileName : ("mosleh_statement_" + formatTimestamp("yyyyMMdd_HHmm") + ".csv");
+                    if (!safeName.toLowerCase(Locale.US).endsWith(".csv")) safeName += ".csv";
+
+                    byte[] utf8Bom = new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
+                    byte[] body = (csvContent != null ? csvContent : "").getBytes(StandardCharsets.UTF_8);
+
+                    Uri fileUri = null;
+                    String treeStr = getPrefs().getString(KEY_BACKUP_TREE_URI, "");
+                    if (treeStr != null && !treeStr.isEmpty()) {
+                        try {
+                            Uri treeUri = Uri.parse(treeStr);
+                            String docId = DocumentsContract.getTreeDocumentId(treeUri);
+                            Uri dirUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+                            fileUri = DocumentsContract.createDocument(getContentResolver(), dirUri, "text/csv", safeName);
+                            if (fileUri != null) {
+                                try (OutputStream out = getContentResolver().openOutputStream(fileUri)) {
+                                    if (out != null) {
+                                        out.write(utf8Bom);
+                                        out.write(body);
+                                    }
+                                }
+                            }
+                        } catch (Exception ignored) {
+                            fileUri = null;
+                        }
+                    }
+
+                    if (fileUri == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        ContentValues values = new ContentValues();
+                        values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                        values.put(MediaStore.Downloads.MIME_TYPE, "text/csv");
+                        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MoslehPro");
+                        ContentResolver resolver = getContentResolver();
+                        fileUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                        if (fileUri != null) {
+                            try (OutputStream out = resolver.openOutputStream(fileUri)) {
+                                if (out != null) {
+                                    out.write(utf8Bom);
+                                    out.write(body);
+                                }
+                            }
+                        }
+                    }
+
+                    if (fileUri == null) {
+                        notifyJs("onShareResult", "error", "تعذر إنشاء ملف Excel (CSV)");
+                        return;
+                    }
+
+                    final Uri finalUri = fileUri;
+                    runOnUiThread(() -> {
+                        try {
+                            isExternalPickerOpen = true;
+                            Intent share = new Intent(Intent.ACTION_SEND);
+                            share.setType("text/csv");
+                            share.putExtra(Intent.EXTRA_STREAM, finalUri);
+                            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(Intent.createChooser(share, "إرسال كشف Excel"));
+                        } catch (Exception e) {
+                            isExternalPickerOpen = false;
+                        }
+                    });
+                } catch (Exception e) {
+                    notifyJs("onShareResult", "error", "فشل تصدير ملف Excel");
+                }
+            }).start();
+        }
 
         @JavascriptInterface
         public boolean hasContactsPermission() {
@@ -1036,7 +1153,7 @@ public class MainActivity extends Activity {
             }
         }
 
-                @JavascriptInterface
+        @JavascriptInterface
         public void pickContact() {
             runOnUiThread(() -> {
                 try {
