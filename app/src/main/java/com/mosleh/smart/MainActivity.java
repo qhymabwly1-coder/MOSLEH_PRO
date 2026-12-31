@@ -3,8 +3,11 @@ package com.mosleh.smart;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
@@ -14,7 +17,14 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.os.Environment;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
 import android.provider.ContactsContract;
+import android.provider.DocumentsContract;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
@@ -25,20 +35,34 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * MOSLEH PRO main activity with high-performance SQLite bridge and native helpers.
+ * MOSLEH PRO main activity with SQLite bridge, biometrics, SAF backup/restore, printing, and sharing.
  */
 public class MainActivity extends Activity {
     private static final String DATABASE_NAME = "mosleh_pro.db";
+    private static final String PREFS_NAME = "mosleh_native_prefs";
+    private static final String KEY_BACKUP_TREE_URI = "backup_tree_uri";
+    private static final String KEY_LAST_AUTO_BACKUP = "last_auto_backup";
+
     private static final int REQ_PICK_CONTACT = 1001;
+    private static final int REQ_PICK_FOLDER = 1002;
+    private static final int REQ_CREATE_BACKUP = 1003;
+    private static final int REQ_RESTORE_BACKUP = 1004;
+
     private final Object dbLock = new Object();
 
     private WebView webView;
+    private WebView activePrintWebView;
     private SQLiteDatabase db;
     private boolean isExternalPickerOpen = false;
     private CancellationSignal biometricCancellationSignal;
@@ -89,15 +113,23 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void notifyBiometricResult(String status, String message) {
+    private void notifyJs(String fnName, String status, String message) {
         runOnUiThread(() -> {
             if (webView != null) {
-                String js = "if(typeof window.onBiometricResult==='function'){window.onBiometricResult("
-                        + JSONObject.quote(status) + ","
+                String js = "if(typeof window." + fnName + "==='function'){window." + fnName + "("
+                        + JSONObject.quote(status != null ? status : "") + ","
                         + JSONObject.quote(message != null ? message : "") + ");}";
                 webView.evaluateJavascript(js, null);
             }
         });
+    }
+
+    private SharedPreferences getPrefs() {
+        return getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+    }
+
+    private String formatTimestamp(String pattern) {
+        return new SimpleDateFormat(pattern, Locale.US).format(new Date());
     }
 
     private void initializeDatabase() {
@@ -110,12 +142,7 @@ public class MainActivity extends Activity {
                 }
                 try (InputStream in = getAssets().open("mosleh_database_v2.db");
                      FileOutputStream out = new FileOutputStream(dbFile)) {
-                    byte[] buffer = new byte[8192];
-                    int read;
-                    while ((read = in.read(buffer)) != -1) {
-                        out.write(buffer, 0, read);
-                    }
-                    out.flush();
+                    copyStream(in, out);
                 } catch (Exception e) {
                     throw new IllegalStateException("تعذر تهيئة قاعدة بيانات المصلح برو", e);
                 }
@@ -137,6 +164,15 @@ public class MainActivity extends Activity {
                 throw new IllegalStateException("قاعدة بيانات المصلح برو غير قابلة للفتح أو الترقية", e);
             }
         }
+    }
+
+    private void copyStream(InputStream in, OutputStream out) throws Exception {
+        byte[] buffer = new byte[8192];
+        int read;
+        while ((read = in.read(buffer)) != -1) {
+            out.write(buffer, 0, read);
+        }
+        out.flush();
     }
 
     private void execPragma(SQLiteDatabase database, String pragmaSql) {
@@ -211,6 +247,21 @@ public class MainActivity extends Activity {
                 database.endTransaction();
             }
         }
+
+        if (currentVersion < 4) {
+            database.beginTransaction();
+            try {
+                addColumnIfMissing(database, "sales_lines", "payment_type", "TEXT NOT NULL DEFAULT 'credit'");
+                database.execSQL("CREATE INDEX IF NOT EXISTS idx_sales_lines_buyer_inv ON sales_lines(buyer_id, invoice_id)");
+                database.execSQL(
+                        "INSERT OR REPLACE INTO schema_migrations(version, description) " +
+                        "VALUES (4, 'Add payment_type (cash/credit) to sales_lines and buyer index')"
+                );
+                database.setTransactionSuccessful();
+            } finally {
+                database.endTransaction();
+            }
+        }
     }
 
     private void addColumnIfMissing(SQLiteDatabase database, String table, String column, String definition) {
@@ -241,6 +292,81 @@ public class MainActivity extends Activity {
         return digits;
     }
 
+    private Uri writeDbToUri(Uri targetUri) throws Exception {
+        synchronized (dbLock) {
+            if (db != null && db.isOpen()) {
+                execPragma(db, "PRAGMA wal_checkpoint(TRUNCATE)");
+            }
+            File dbFile = getDatabasePath(DATABASE_NAME);
+            try (InputStream in = new FileInputStream(dbFile);
+                 OutputStream out = getContentResolver().openOutputStream(targetUri)) {
+                if (out == null) throw new IllegalStateException("تعذر فتح ملف الوجهة للكتابة");
+                copyStream(in, out);
+            }
+        }
+        return targetUri;
+    }
+
+    private String writeDbToSavedFolder(String fileName) throws Exception {
+        String uriStr = getPrefs().getString(KEY_BACKUP_TREE_URI, "");
+        if (uriStr == null || uriStr.isEmpty()) return null;
+        Uri treeUri = Uri.parse(uriStr);
+        String docId = DocumentsContract.getTreeDocumentId(treeUri);
+        Uri dirUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+        Uri fileUri = DocumentsContract.createDocument(getContentResolver(), dirUri, "application/octet-stream", fileName);
+        if (fileUri == null) throw new IllegalStateException("تعذر إنشاء ملف النسخة داخل المجلد");
+        writeDbToUri(fileUri);
+        return fileName;
+    }
+
+    private void restoreDatabaseFromUri(Uri sourceUri) {
+        File tempFile = new File(getCacheDir(), "mosleh_restore_tmp.db");
+        try {
+            try (InputStream in = getContentResolver().openInputStream(sourceUri);
+                 FileOutputStream out = new FileOutputStream(tempFile)) {
+                if (in == null) throw new IllegalStateException("تعذر قراءة الملف المختار");
+                copyStream(in, out);
+            }
+
+            // Validate SQLite database before replacing
+            boolean valid = false;
+            try (SQLiteDatabase testDb = SQLiteDatabase.openDatabase(
+                    tempFile.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+                 Cursor c = testDb.rawQuery(
+                         "SELECT name FROM sqlite_master WHERE type='table' AND name='sales_invoices'", null)) {
+                valid = c.moveToFirst();
+            }
+            if (!valid) {
+                throw new IllegalStateException("الملف المختار ليس قاعدة بيانات صالحة لتطبيق المصلح برو");
+            }
+
+            // Safety backup before overwriting if folder is configured
+            try {
+                writeDbToSavedFolder("mosleh_before_restore_" + formatTimestamp("yyyyMMdd_HHmm") + ".db");
+            } catch (Exception ignored) {
+            }
+
+            synchronized (dbLock) {
+                if (db != null && db.isOpen()) {
+                    db.close();
+                }
+                File dbFile = getDatabasePath(DATABASE_NAME);
+                new File(dbFile.getAbsolutePath() + "-wal").delete();
+                new File(dbFile.getAbsolutePath() + "-shm").delete();
+                try (InputStream in = new FileInputStream(tempFile);
+                     FileOutputStream out = new FileOutputStream(dbFile)) {
+                    copyStream(in, out);
+                }
+            }
+            initializeDatabase();
+            notifyJs("onBackupResult", "restore_ok", "تمت استعادة النسخة الاحتياطية بنجاح");
+        } catch (Exception e) {
+            notifyJs("onBackupResult", "error", e.getMessage() != null ? e.getMessage() : "فشل استعادة النسخة");
+        } finally {
+            if (tempFile.exists()) tempFile.delete();
+        }
+    }
+
     private class MoslehDbBridge {
 
         @JavascriptInterface
@@ -256,7 +382,7 @@ public class MainActivity extends Activity {
         public void authenticateBiometric(String title, String subtitle, String negativeText) {
             runOnUiThread(() -> {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-                    notifyBiometricResult("unavailable", "الجهاز لا يدعم البصمة المدمجة");
+                    notifyJs("onBiometricResult", "unavailable", "الجهاز لا يدعم البصمة المدمجة");
                     return;
                 }
                 try {
@@ -271,7 +397,7 @@ public class MainActivity extends Activity {
                             .setNegativeButton(
                                     negativeText != null && !negativeText.isEmpty() ? negativeText : "استخدام الرمز",
                                     getMainExecutor(),
-                                    (dialog, which) -> notifyBiometricResult("cancel", "")
+                                    (dialog, which) -> notifyJs("onBiometricResult", "cancel", "")
                             )
                             .build();
 
@@ -281,24 +407,216 @@ public class MainActivity extends Activity {
                             new BiometricPrompt.AuthenticationCallback() {
                                 @Override
                                 public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
-                                    notifyBiometricResult("success", "");
+                                    notifyJs("onBiometricResult", "success", "");
                                 }
 
                                 @Override
                                 public void onAuthenticationError(int errorCode, CharSequence errString) {
-                                    notifyBiometricResult("error", errString != null ? errString.toString() : "");
+                                    notifyJs("onBiometricResult", "error", errString != null ? errString.toString() : "");
                                 }
 
                                 @Override
                                 public void onAuthenticationFailed() {
-                                    notifyBiometricResult("failed", "البصمة غير مطابقة");
+                                    notifyJs("onBiometricResult", "failed", "البصمة غير مطابقة");
                                 }
                             }
                     );
                 } catch (Exception e) {
-                    notifyBiometricResult("error", e.getMessage());
+                    notifyJs("onBiometricResult", "error", e.getMessage());
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void pickBackupFolder() {
+            runOnUiThread(() -> {
+                try {
+                    isExternalPickerOpen = true;
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    startActivityForResult(intent, REQ_PICK_FOLDER);
+                } catch (Exception e) {
+                    isExternalPickerOpen = false;
+                    notifyJs("onBackupResult", "error", "تعذر فتح منتقي المجلدات");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String getBackupFolderName() {
+            String uriStr = getPrefs().getString(KEY_BACKUP_TREE_URI, "");
+            if (uriStr == null || uriStr.isEmpty()) return "";
+            try {
+                Uri uri = Uri.parse(uriStr);
+                String seg = uri.getLastPathSegment();
+                if (seg == null) return "مجلد محفوظ";
+                int idx = seg.lastIndexOf(':');
+                return idx >= 0 && idx + 1 < seg.length() ? seg.substring(idx + 1) : seg;
+            } catch (Exception e) {
+                return "مجلد محفوظ";
+            }
+        }
+
+        @JavascriptInterface
+        public void backupDatabase() {
+            new Thread(() -> {
+                String fileName = "mosleh_backup_" + formatTimestamp("yyyyMMdd_HHmm") + ".db";
+                try {
+                    String saved = writeDbToSavedFolder(fileName);
+                    if (saved != null) {
+                        getPrefs().edit().putString(KEY_LAST_AUTO_BACKUP, formatTimestamp("yyyy-MM-dd")).apply();
+                        notifyJs("onBackupResult", "backup_ok", saved);
+                        return;
+                    }
+                } catch (Exception ignored) {
+                    // Fallback to manual file picker if saved folder permission was revoked
+                }
+                runOnUiThread(() -> {
+                    try {
+                        isExternalPickerOpen = true;
+                        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.setType("application/octet-stream");
+                        intent.putExtra(Intent.EXTRA_TITLE, fileName);
+                        startActivityForResult(intent, REQ_CREATE_BACKUP);
+                    } catch (Exception e) {
+                        isExternalPickerOpen = false;
+                        notifyJs("onBackupResult", "error", "تعذر فتح نافذة الحفظ");
+                    }
+                });
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void autoBackupIfNeeded() {
+            new Thread(() -> {
+                String today = formatTimestamp("yyyy-MM-dd");
+                String last = getPrefs().getString(KEY_LAST_AUTO_BACKUP, "");
+                if (today.equals(last)) return;
+                try {
+                    String fileName = "mosleh_auto_" + today + ".db";
+                    String saved = writeDbToSavedFolder(fileName);
+                    if (saved != null) {
+                        getPrefs().edit().putString(KEY_LAST_AUTO_BACKUP, today).apply();
+                        notifyJs("onBackupResult", "auto_ok", saved);
+                    }
+                } catch (Exception ignored) {
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void restoreDatabase() {
+            runOnUiThread(() -> {
+                try {
+                    isExternalPickerOpen = true;
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("*/*");
+                    startActivityForResult(intent, REQ_RESTORE_BACKUP);
+                } catch (Exception e) {
+                    isExternalPickerOpen = false;
+                    notifyJs("onBackupResult", "error", "تعذر فتح نافذة اختيار الملف");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void printHtml(String html, String jobName) {
+            runOnUiThread(() -> {
+                try {
+                    WebView printWebView = new WebView(MainActivity.this);
+                    printWebView.getSettings().setJavaScriptEnabled(false);
+                    printWebView.setWebViewClient(new WebViewClient() {
+                        @Override
+                        public void onPageFinished(WebView view, String url) {
+                            PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                            if (pm != null) {
+                                String safeName = (jobName != null && !jobName.trim().isEmpty()) ? jobName : "MoslehPro";
+                                PrintDocumentAdapter adapter = view.createPrintDocumentAdapter(safeName);
+                                pm.print(safeName, adapter, new PrintAttributes.Builder().build());
+                            }
+                            activePrintWebView = null;
+                        }
+                    });
+                    activePrintWebView = printWebView;
+                    printWebView.loadDataWithBaseURL("file:///android_asset/", html != null ? html : "", "text/html", "UTF-8", null);
+                } catch (Exception e) {
+                    notifyJs("onShareResult", "error", "تعذر تشغيل الطباعة");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void shareImage(String base64DataUrl, String fileName, String packageName) {
+            new Thread(() -> {
+                try {
+                    String clean = base64DataUrl != null ? base64DataUrl : "";
+                    int comma = clean.indexOf(',');
+                    if (comma >= 0) clean = clean.substring(comma + 1);
+                    byte[] bytes = Base64.decode(clean, Base64.DEFAULT);
+                    String safeName = (fileName != null && !fileName.trim().isEmpty())
+                            ? fileName : ("mosleh_" + formatTimestamp("yyyyMMdd_HHmmss") + ".png");
+                    if (!safeName.endsWith(".png")) safeName += ".png";
+
+                    Uri imageUri = null;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        ContentValues values = new ContentValues();
+                        values.put(MediaStore.Images.Media.DISPLAY_NAME, safeName);
+                        values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                        values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/MoslehPro");
+                        ContentResolver resolver = getContentResolver();
+                        imageUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                        if (imageUri != null) {
+                            try (OutputStream out = resolver.openOutputStream(imageUri)) {
+                                if (out != null) out.write(bytes);
+                            }
+                        }
+                    } else {
+                        String treeStr = getPrefs().getString(KEY_BACKUP_TREE_URI, "");
+                        if (treeStr != null && !treeStr.isEmpty()) {
+                            Uri treeUri = Uri.parse(treeStr);
+                            String docId = DocumentsContract.getTreeDocumentId(treeUri);
+                            Uri dirUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+                            imageUri = DocumentsContract.createDocument(getContentResolver(), dirUri, "image/png", safeName);
+                            if (imageUri != null) {
+                                try (OutputStream out = getContentResolver().openOutputStream(imageUri)) {
+                                    if (out != null) out.write(bytes);
+                                }
+                            }
+                        }
+                    }
+
+                    if (imageUri == null) {
+                        notifyJs("onShareResult", "error", "اختر مجلد الحفظ من الإعدادات أولاً لمشاركة الصور");
+                        return;
+                    }
+
+                    final Uri finalUri = imageUri;
+                    runOnUiThread(() -> {
+                        try {
+                            Intent share = new Intent(Intent.ACTION_SEND);
+                            share.setType("image/png");
+                            share.putExtra(Intent.EXTRA_STREAM, finalUri);
+                            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            if (packageName != null && !packageName.trim().isEmpty()) {
+                                share.setPackage(packageName.trim());
+                            }
+                            startActivity(Intent.createChooser(share, "مشاركة السند كصورة"));
+                        } catch (Exception e) {
+                            Intent fallback = new Intent(Intent.ACTION_SEND);
+                            fallback.setType("image/png");
+                            fallback.putExtra(Intent.EXTRA_STREAM, finalUri);
+                            fallback.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(Intent.createChooser(fallback, "مشاركة السند كصورة"));
+                        }
+                    });
+                } catch (Exception e) {
+                    notifyJs("onShareResult", "error", "تعذر تجهيز الصورة للمشاركة");
+                }
+            }).start();
         }
 
         @JavascriptInterface
@@ -449,12 +767,27 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void shareWhatsApp(String phone, String text) {
+            shareWhatsAppApp(phone, text, "");
+        }
+
+        @JavascriptInterface
+        public void shareWhatsAppApp(String phone, String text, String packageName) {
             runOnUiThread(() -> {
                 try {
                     String p = normalizePhone(phone);
                     String url = "https://wa.me/" + p + "?text=" + Uri.encode(text != null ? text : "");
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                } catch (Exception ignored) {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    if (packageName != null && !packageName.trim().isEmpty()) {
+                        intent.setPackage(packageName.trim());
+                    }
+                    startActivity(intent);
+                } catch (Exception e) {
+                    try {
+                        String p = normalizePhone(phone);
+                        String url = "https://wa.me/" + p + "?text=" + Uri.encode(text != null ? text : "");
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    } catch (Exception ignored) {
+                    }
                 }
             });
         }
@@ -494,8 +827,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_PICK_CONTACT && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            Uri uri = data.getData();
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+
+        if (requestCode == REQ_PICK_CONTACT) {
             String[] projection = {
                     ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
                     ContactsContract.CommonDataKinds.Phone.NUMBER
@@ -504,15 +839,32 @@ public class MainActivity extends Activity {
                 if (c != null && c.moveToFirst()) {
                     String name = c.getString(0);
                     String phone = c.getString(1);
-                    String js = "if(typeof window.onContactPicked==='function'){window.onContactPicked("
-                            + JSONObject.quote(name != null ? name : "") + ","
-                            + JSONObject.quote(phone != null ? phone : "") + ");}";
-                    if (webView != null) {
-                        webView.evaluateJavascript(js, null);
-                    }
+                    notifyJs("onContactPicked", name != null ? name : "", phone != null ? phone : "");
                 }
             } catch (Exception ignored) {
             }
+        } else if (requestCode == REQ_PICK_FOLDER) {
+            try {
+                final int takeFlags = data.getFlags()
+                        & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                getContentResolver().takePersistableUriPermission(uri, takeFlags);
+                getPrefs().edit().putString(KEY_BACKUP_TREE_URI, uri.toString()).apply();
+                notifyJs("onBackupResult", "folder_ok", new MoslehDbBridge().getBackupFolderName());
+            } catch (Exception e) {
+                notifyJs("onBackupResult", "error", "تعذر حفظ صلاحية المجلد");
+            }
+        } else if (requestCode == REQ_CREATE_BACKUP) {
+            new Thread(() -> {
+                try {
+                    writeDbToUri(uri);
+                    getPrefs().edit().putString(KEY_LAST_AUTO_BACKUP, formatTimestamp("yyyy-MM-dd")).apply();
+                    notifyJs("onBackupResult", "backup_ok", "تم حفظ النسخة الاحتياطية");
+                } catch (Exception e) {
+                    notifyJs("onBackupResult", "error", "فشل حفظ النسخة الاحتياطية");
+                }
+            }).start();
+        } else if (requestCode == REQ_RESTORE_BACKUP) {
+            new Thread(() -> restoreDatabaseFromUri(uri)).start();
         }
     }
 
