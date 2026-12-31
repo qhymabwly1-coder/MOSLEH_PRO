@@ -1,5 +1,6 @@
 package com.mosleh.smart;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -11,6 +12,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteStatement;
 import android.graphics.Color;
 import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
@@ -24,6 +26,7 @@ import android.print.PrintManager;
 import android.provider.ContactsContract;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -42,11 +45,16 @@ import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /**
- * MOSLEH PRO main activity with SQLite bridge, biometrics, SAF backup/restore, printing, and sharing.
+ * MOSLEH PRO main activity with SQLite bridge, biometrics, SAF backup/restore,
+ * printing, sharing, and batched bulk contacts import.
  */
 public class MainActivity extends Activity {
     private static final String DATABASE_NAME = "mosleh_pro.db";
@@ -58,6 +66,7 @@ public class MainActivity extends Activity {
     private static final int REQ_PICK_FOLDER = 1002;
     private static final int REQ_CREATE_BACKUP = 1003;
     private static final int REQ_RESTORE_BACKUP = 1004;
+    private static final int REQ_PERM_CONTACTS = 1005;
 
     private final Object dbLock = new Object();
 
@@ -119,6 +128,14 @@ public class MainActivity extends Activity {
                 String js = "if(typeof window." + fnName + "==='function'){window." + fnName + "("
                         + JSONObject.quote(status != null ? status : "") + ","
                         + JSONObject.quote(message != null ? message : "") + ");}";
+                webView.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    private void notifyJsRaw(String js) {
+        runOnUiThread(() -> {
+            if (webView != null) {
                 webView.evaluateJavascript(js, null);
             }
         });
@@ -262,6 +279,43 @@ public class MainActivity extends Activity {
                 database.endTransaction();
             }
         }
+
+        if (currentVersion < 5) {
+            database.beginTransaction();
+            try {
+                addColumnIfMissing(database, "parties", "alt_phones", "TEXT NOT NULL DEFAULT ''");
+                addColumnIfMissing(database, "parties", "contact_id", "TEXT NOT NULL DEFAULT ''");
+                addColumnIfMissing(database, "parties", "normalized_phone", "TEXT NOT NULL DEFAULT ''");
+
+                // Backfill normalized_phone for existing parties
+                try (Cursor c = database.rawQuery(
+                        "SELECT id, phone FROM parties WHERE phone IS NOT NULL AND phone != '' AND (normalized_phone IS NULL OR normalized_phone = '')",
+                        null)) {
+                    SQLiteStatement upd = database.compileStatement("UPDATE parties SET normalized_phone = ? WHERE id = ?");
+                    while (c.moveToNext()) {
+                        long id = c.getLong(0);
+                        String norm = normalizePhone(c.getString(1));
+                        upd.clearBindings();
+                        upd.bindString(1, norm);
+                        upd.bindLong(2, id);
+                        upd.executeUpdateDelete();
+                    }
+                    upd.close();
+                }
+
+                database.execSQL("CREATE INDEX IF NOT EXISTS idx_parties_norm_phone ON parties(normalized_phone)");
+                database.execSQL("CREATE INDEX IF NOT EXISTS idx_parties_contact_id ON parties(contact_id)");
+                database.execSQL("CREATE INDEX IF NOT EXISTS idx_parties_type_active ON parties(party_type, is_active)");
+
+                database.execSQL(
+                        "INSERT OR REPLACE INTO schema_migrations(version, description) " +
+                        "VALUES (5, 'Add alt_phones, contact_id, normalized_phone and indexes to parties for bulk contacts import')"
+                );
+                database.setTransactionSuccessful();
+            } finally {
+                database.endTransaction();
+            }
+        }
     }
 
     private void addColumnIfMissing(SQLiteDatabase database, String table, String column, String definition) {
@@ -290,6 +344,19 @@ public class MainActivity extends Activity {
             digits = "967" + digits;
         }
         return digits;
+    }
+
+    private boolean checkContactsPerm() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        return checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private static class RawContact {
+        String id;
+        String name;
+        String primaryPhone = "";
+        List<String> altPhones = new ArrayList<>();
+        Set<String> seenNorm = new HashSet<>();
     }
 
     private Uri writeDbToUri(Uri targetUri) throws Exception {
@@ -328,7 +395,6 @@ public class MainActivity extends Activity {
                 copyStream(in, out);
             }
 
-            // Validate SQLite database before replacing
             boolean valid = false;
             try (SQLiteDatabase testDb = SQLiteDatabase.openDatabase(
                     tempFile.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
@@ -340,7 +406,6 @@ public class MainActivity extends Activity {
                 throw new IllegalStateException("الملف المختار ليس قاعدة بيانات صالحة لتطبيق المصلح برو");
             }
 
-            // Safety backup before overwriting if folder is configured
             try {
                 writeDbToSavedFolder("mosleh_before_restore_" + formatTimestamp("yyyyMMdd_HHmm") + ".db");
             } catch (Exception ignored) {
@@ -368,6 +433,226 @@ public class MainActivity extends Activity {
     }
 
     private class MoslehDbBridge {
+
+        @JavascriptInterface
+        public boolean hasContactsPermission() {
+            return checkContactsPerm();
+        }
+
+        @JavascriptInterface
+        public void requestContactsPermission() {
+            runOnUiThread(() -> {
+                if (checkContactsPerm()) {
+                    notifyJs("onContactsPermissionResult", "granted", "");
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    isExternalPickerOpen = true;
+                    requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, REQ_PERM_CONTACTS);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openAppSettings() {
+            runOnUiThread(() -> {
+                try {
+                    isExternalPickerOpen = true;
+                    Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    intent.setData(Uri.fromParts("package", getPackageName(), null));
+                    startActivity(intent);
+                } catch (Exception ignored) {
+                    isExternalPickerOpen = false;
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void loadDeviceContactsBatch() {
+            if (!checkContactsPerm()) {
+                notifyJs("onContactsPermissionResult", "denied", "");
+                return;
+            }
+            new Thread(() -> {
+                try {
+                    Map<String, RawContact> map = new LinkedHashMap<>();
+                    ContentResolver cr = getContentResolver();
+
+                    String[] cProj = {
+                            ContactsContract.Contacts._ID,
+                            ContactsContract.Contacts.DISPLAY_NAME_PRIMARY
+                    };
+                    try (Cursor c = cr.query(
+                            ContactsContract.Contacts.CONTENT_URI,
+                            cProj,
+                            null,
+                            null,
+                            ContactsContract.Contacts.DISPLAY_NAME_PRIMARY + " COLLATE NOCASE ASC")) {
+                        if (c != null) {
+                            while (c.moveToNext()) {
+                                String id = c.getString(0);
+                                String name = c.getString(1);
+                                if (id == null || name == null || name.trim().isEmpty()) continue;
+                                RawContact rc = new RawContact();
+                                rc.id = id;
+                                rc.name = name.trim();
+                                map.put(id, rc);
+                            }
+                        }
+                    }
+
+                    String[] pProj = {
+                            ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                            ContactsContract.CommonDataKinds.Phone.NUMBER
+                    };
+                    try (Cursor p = cr.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, pProj, null, null, null)) {
+                        if (p != null) {
+                            while (p.moveToNext()) {
+                                String cid = p.getString(0);
+                                String num = p.getString(1);
+                                if (cid == null || num == null || num.trim().isEmpty()) continue;
+                                RawContact rc = map.get(cid);
+                                if (rc == null) continue;
+                                String clean = num.trim();
+                                String norm = normalizePhone(clean);
+                                if (norm.isEmpty() || rc.seenNorm.contains(norm)) continue;
+                                rc.seenNorm.add(norm);
+                                if (rc.primaryPhone.isEmpty()) {
+                                    rc.primaryPhone = clean;
+                                } else {
+                                    rc.altPhones.add(clean);
+                                }
+                            }
+                        }
+                    }
+
+                    List<RawContact> all = new ArrayList<>(map.values());
+                    int total = all.size();
+                    if (total == 0) {
+                        notifyJsRaw("if(typeof window.onContactsBatch==='function'){window.onContactsBatch('[]',0,0,true);}");
+                        return;
+                    }
+
+                    final int batchSize = 200;
+                    for (int i = 0; i < total; i += batchSize) {
+                        int end = Math.min(i + batchSize, total);
+                        JSONArray arr = new JSONArray();
+                        for (int j = i; j < end; j++) {
+                            RawContact rc = all.get(j);
+                            JSONObject obj = new JSONObject();
+                            obj.put("id", rc.id);
+                            obj.put("name", rc.name);
+                            obj.put("phone", rc.primaryPhone);
+                            obj.put("alt", rc.altPhones.isEmpty() ? "" : String.join(" | ", rc.altPhones));
+                            arr.put(obj);
+                        }
+                        boolean done = (end >= total);
+                        String js = "if(typeof window.onContactsBatch==='function'){window.onContactsBatch("
+                                + JSONObject.quote(arr.toString()) + "," + end + "," + total + "," + done + ");}";
+                        notifyJsRaw(js);
+                        if (!done) Thread.sleep(15);
+                    }
+                } catch (Exception e) {
+                    notifyJs("onContactsBatchError", "error", e.getMessage() != null ? e.getMessage() : "تعذر قراءة جهات الاتصال");
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void bulkImportParties(String itemsJson, String targetType) {
+            final String safeType = "buyer".equals(targetType) ? "buyer" : "grower";
+            new Thread(() -> {
+                try {
+                    JSONArray items = new JSONArray(itemsJson);
+                    int total = items.length();
+                    if (total == 0) {
+                        notifyJsRaw("if(typeof window.onBulkImportProgress==='function'){window.onBulkImportProgress(0,0,0,0,true,'');}");
+                        return;
+                    }
+
+                    Set<String> existingPhones = new HashSet<>();
+                    Set<String> existingContacts = new HashSet<>();
+                    synchronized (dbLock) {
+                        try (Cursor c = db.rawQuery(
+                                "SELECT phone, normalized_phone, contact_id, party_type FROM parties WHERE is_active = 1", null)) {
+                            while (c.moveToNext()) {
+                                String np = c.getString(1);
+                                if (np == null || np.isEmpty()) np = normalizePhone(c.getString(0));
+                                if (np != null && !np.isEmpty()) existingPhones.add(np);
+                                String cid = c.getString(2);
+                                String pt = c.getString(3);
+                                if (cid != null && !cid.isEmpty() && safeType.equals(pt)) {
+                                    existingContacts.add(cid);
+                                }
+                            }
+                        }
+                    }
+
+                    int inserted = 0;
+                    int skipped = 0;
+                    final int chunkSize = 200;
+
+                    for (int i = 0; i < total; i += chunkSize) {
+                        int end = Math.min(i + chunkSize, total);
+                        synchronized (dbLock) {
+                            db.beginTransactionNonExclusive();
+                            SQLiteStatement stmt = null;
+                            try {
+                                stmt = db.compileStatement(
+                                        "INSERT INTO parties (party_type, full_name, phone, alt_phones, contact_id, normalized_phone, is_active) " +
+                                        "VALUES (?, ?, ?, ?, ?, ?, 1)"
+                                );
+                                for (int j = i; j < end; j++) {
+                                    JSONObject obj = items.getJSONObject(j);
+                                    String name = obj.optString("name", "").trim();
+                                    String phone = obj.optString("phone", "").trim();
+                                    String alt = obj.optString("alt", "").trim();
+                                    String cid = obj.optString("id", "").trim();
+
+                                    if (name.isEmpty()) {
+                                        skipped++;
+                                        continue;
+                                    }
+                                    String normPhone = normalizePhone(phone);
+                                    if (!normPhone.isEmpty() && existingPhones.contains(normPhone)) {
+                                        skipped++;
+                                        continue;
+                                    }
+                                    if (!cid.isEmpty() && existingContacts.contains(cid)) {
+                                        skipped++;
+                                        continue;
+                                    }
+
+                                    stmt.clearBindings();
+                                    stmt.bindString(1, safeType);
+                                    stmt.bindString(2, name);
+                                    stmt.bindString(3, phone);
+                                    stmt.bindString(4, alt);
+                                    stmt.bindString(5, cid);
+                                    stmt.bindString(6, normPhone);
+                                    stmt.executeInsert();
+
+                                    if (!normPhone.isEmpty()) existingPhones.add(normPhone);
+                                    if (!cid.isEmpty()) existingContacts.add(cid);
+                                    inserted++;
+                                }
+                                db.setTransactionSuccessful();
+                            } finally {
+                                if (stmt != null) stmt.close();
+                                db.endTransaction();
+                            }
+                        }
+                        boolean done = (end >= total);
+                        String js = "if(typeof window.onBulkImportProgress==='function'){window.onBulkImportProgress("
+                                + end + "," + total + "," + inserted + "," + skipped + "," + done + ",'');}";
+                        notifyJsRaw(js);
+                    }
+                } catch (Exception e) {
+                    String err = e.getMessage() != null ? e.getMessage() : "حدث خطأ أثناء الاستيراد";
+                    String js = "if(typeof window.onBulkImportProgress==='function'){window.onBulkImportProgress(0,0,0,0,true,"
+                            + JSONObject.quote(err) + ");}";
+                    notifyJsRaw(js);
+                }
+            }).start();
+        }
 
         @JavascriptInterface
         public boolean isBiometricAvailable() {
@@ -471,7 +756,6 @@ public class MainActivity extends Activity {
                         return;
                     }
                 } catch (Exception ignored) {
-                    // Fallback to manual file picker if saved folder permission was revoked
                 }
                 runOnUiThread(() -> {
                     try {
@@ -752,7 +1036,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        @JavascriptInterface
+                @JavascriptInterface
         public void pickContact() {
             runOnUiThread(() -> {
                 try {
@@ -821,6 +1105,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void exitApp() {
             runOnUiThread(MainActivity.this::finish);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_PERM_CONTACTS) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                notifyJs("onContactsPermissionResult", "granted", "");
+            } else {
+                notifyJs("onContactsPermissionResult", "denied", "");
+            }
         }
     }
 
