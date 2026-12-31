@@ -63,6 +63,7 @@
   let pinMode = 'unlock'; // 'unlock' | 'setup1' | 'setup2' | 'verify_old' | 'sensitive'
   let pinTemp = '';
   let sensitiveCallback = null;
+  let maskTimer = null;
 
   function loadSettings() {
     try {
@@ -113,28 +114,84 @@
     el._t = setTimeout(() => el.classList.remove('mp-show'), 2600);
   }
 
+  // --- الاكتشاف الذكي للمبالغ لتشويشها ---
+  function escapeRegex(str) {
+    return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function scanAndMaskAmounts() {
+    const customCur = (settings.currency || 'ر.ي').trim();
+    const curPattern = customCur ? escapeRegex(customCur) + '|' : '';
+    const currencyRe = new RegExp('(' + curPattern + 'ر\\.ي|ريال|ر\\.س|دولار|\\$|YER|SAR|USD)', 'i');
+    const digitRe = /[0-9٠-٩]/;
+    const skipTags = { SCRIPT: 1, STYLE: 1, INPUT: 1, TEXTAREA: 1, SELECT: 1, SVG: 1, PATH: 1, HEAD: 1, META: 1, LINK: 1 };
+
+    const all = document.body.querySelectorAll('*');
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
+      if (skipTags[el.tagName]) continue;
+      if (el.id === 'mp-root' || el.closest('#mp-root')) continue;
+      if (el.children.length > 2) continue;
+
+      const txt = (el.textContent || '').trim();
+      if (!txt || txt.length > 48) continue;
+
+      if (currencyRe.test(txt) && digitRe.test(txt)) {
+        el.classList.add('mp-auto-amount');
+      }
+    }
+  }
+
+  function scheduleMaskScan() {
+    clearTimeout(maskTimer);
+    maskTimer = setTimeout(scanAndMaskAmounts, 180);
+  }
+
+  function startDomObserver() {
+    if (typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver((mutations) => {
+      for (let i = 0; i < mutations.length; i++) {
+        const t = mutations[i].target;
+        if (t && t.nodeType === 1 && (t.id === 'mp-root' || t.closest('#mp-root'))) continue;
+        scheduleMaskScan();
+        break;
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+
+  function updatePrivacyButton() {
+    const privBtn = document.getElementById('mp-fab-privacy');
+    if (privBtn) {
+      const active = document.body.classList.contains('mp-privacy-active');
+      privBtn.textContent = active ? '🙈' : '👁️';
+    }
+  }
+
   function applyVisualSettings() {
     const modal = document.getElementById('mp-settings-modal');
     if (modal) {
       modal.classList.toggle('mp-dark', settings.theme === 'dark');
     }
-    document.body.classList.toggle('mp-privacy-active', !!settings.privacyDefault);
     document.body.dataset.mpTheme = settings.theme;
     document.body.dataset.mpFont = settings.fontSize;
     document.body.dataset.mpDigits = settings.digits;
-
-    const privBtn = document.getElementById('mp-fab-privacy');
-    if (privBtn) {
-      privBtn.textContent = document.body.classList.contains('mp-privacy-active') ? '🙈' : '👁️';
-    }
+    updatePrivacyButton();
   }
 
   // --- حقن التصميم (CSS) ---
   function injectStyles() {
     const css = `
       .mp-hidden { display: none !important; }
-      .mp-privacy-active [data-amount], .mp-privacy-active .amount, .mp-privacy-active .balance {
-        filter: blur(7px) !important; user-select: none !important; transition: filter 0.2s;
+      .mp-privacy-active [data-amount],
+      .mp-privacy-active .amount,
+      .mp-privacy-active .balance,
+      .mp-privacy-active .mp-auto-amount {
+        filter: blur(7px) !important;
+        -webkit-filter: blur(7px) !important;
+        user-select: none !important;
+        -webkit-user-select: none !important;
+        transition: filter 0.2s ease;
       }
 
       /* شاشة القفل */
@@ -187,19 +244,24 @@
         color: rgba(255,255,255,0.75); font-size: 14px; cursor: pointer; text-decoration: underline;
       }
 
-      /* الأزرار العائمة */
+      /* الأزرار العلوية السريعة أسفل شارة السنة */
       #mp-fab-wrap {
-        position: fixed; bottom: 18px; left: 16px; z-index: 99990;
-        display: flex; flex-direction: column; gap: 10px;
+        position: fixed; top: 64px; left: 16px; z-index: 9990;
+        display: flex; flex-direction: row; align-items: center; gap: 8px;
+        direction: ltr;
       }
       .mp-fab {
-        width: 48px; height: 48px; border-radius: 50%;
-        background: #063523; color: #f5e6b3; border: 2px solid #d4af37;
-        font-size: 21px; display: flex; align-items: center; justify-content: center;
-        box-shadow: 0 4px 14px rgba(0,0,0,0.28); cursor: pointer;
+        width: 34px; height: 34px; border-radius: 50%;
+        background: rgba(6, 53, 35, 0.88); color: #f5e6b3;
+        border: 1.5px solid rgba(212, 175, 55, 0.85);
+        font-size: 16px; line-height: 1;
+        display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.22); cursor: pointer;
         -webkit-tap-highlight-color: transparent;
+        backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+        padding: 0;
       }
-      .mp-fab:active { transform: scale(0.93); }
+      .mp-fab:active { transform: scale(0.91); background: rgba(212, 175, 55, 0.28); }
 
       /* شاشة الإعدادات */
       #mp-settings-modal {
@@ -348,10 +410,10 @@
         <button type="button" class="mp-lock-cancel mp-hidden" id="mp-lock-cancel">إلغاء</button>
       </div>
 
-      <!-- أزرار عائمة سريعة -->
+      <!-- أزرار علوية سريعة -->
       <div id="mp-fab-wrap">
-        <button type="button" class="mp-fab" id="mp-fab-privacy" title="إخفاء/إظهار الأرصدة">👁️</button>
         <button type="button" class="mp-fab" id="mp-fab-settings" title="الإعدادات">⚙️</button>
+        <button type="button" class="mp-fab" id="mp-fab-privacy" title="إخفاء/إظهار الأرصدة">👁️</button>
       </div>
 
       <!-- شاشة الإعدادات المنظمة -->
@@ -805,15 +867,15 @@
       head.addEventListener('click', () => head.parentElement.classList.toggle('mp-collapsed'));
     });
 
-    // الأزرار العائمة
+    // الأزرار السريعة
     document.getElementById('mp-fab-settings').addEventListener('click', () => {
       populateForm();
       document.getElementById('mp-settings-modal').classList.add('mp-open');
     });
     document.getElementById('mp-fab-privacy').addEventListener('click', () => {
+      scanAndMaskAmounts();
       document.body.classList.toggle('mp-privacy-active');
-      document.getElementById('mp-fab-privacy').textContent =
-        document.body.classList.contains('mp-privacy-active') ? '🙈' : '👁️';
+      updatePrivacyButton();
       vibrate(15);
     });
 
@@ -826,6 +888,7 @@
     document.getElementById('mp-save-all').addEventListener('click', () => {
       readForm();
       saveSettings(true);
+      scanAndMaskAmounts();
       vibrate(25);
     });
 
@@ -856,10 +919,16 @@
       }
     });
 
-    // حفظ فوري عند تغيير المظهر
+    // حفظ فوري عند تغيير المظهر أو الخصوصية الافتراضية
     document.getElementById('s-theme').addEventListener('change', (e) => {
       settings.theme = e.target.value;
       applyVisualSettings();
+    });
+    document.getElementById('s-privacyDefault').addEventListener('change', (e) => {
+      settings.privacyDefault = e.target.checked;
+      document.body.classList.toggle('mp-privacy-active', settings.privacyDefault);
+      scanAndMaskAmounts();
+      updatePrivacyButton();
     });
 
     // رفع الشعار مع تصغير الحجم تلقائياً
@@ -952,7 +1021,12 @@
     injectStyles();
     injectUI();
     bindEvents();
+    document.body.classList.toggle('mp-privacy-active', !!settings.privacyDefault);
     applyVisualSettings();
+    scanAndMaskAmounts();
+    setTimeout(scanAndMaskAmounts, 600);
+    startDomObserver();
+
     if (settings.biometricEnabled || (settings.pinEnabled && settings.pinCode.length === 4)) {
       showLock('unlock', settings.officeName || 'المصلح برو', 'أدخل الرمز أو البصمة للمتابعة');
     }
