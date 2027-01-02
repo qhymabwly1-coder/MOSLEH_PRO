@@ -444,4 +444,88 @@
       el.onclick = () => openVoucherDetails(r.source_type, r.source_id, r.id);
     });
   };
+  // --- 7. خصم مصاريف السوق والسلفة النقدية من الصندوق تلقائياً ---
+  function ensureAdvCashCheckbox() {
+    const inp = document.getElementById('invAdvanceDed');
+    if (!inp || document.getElementById('invAdvCash')) return;
+    const wrap = document.createElement('label');
+    wrap.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;font-weight:700;color:#063523;cursor:pointer;';
+    wrap.innerHTML = '<input type="checkbox" id="invAdvCash" style="width:16px;height:16px;accent-color:#0A4D34"> <span>صُرفت السلفة نقداً من الصندوق الآن (ليست استرداداً لسابقة)</span>';
+    inp.parentNode.appendChild(wrap);
+  }
+
+  const _origNewInvCash = window.openNewInvoice;
+  window.openNewInvoice = function () {
+    _origNewInvCash();
+    ensureAdvCashCheckbox();
+    const cb = document.getElementById('invAdvCash');
+    if (cb) cb.checked = false;
+  };
+
+  const _origEditInvCash = window.openEditInvoice;
+  window.openEditInvoice = function (invoiceId) {
+    _origEditInvCash(invoiceId);
+    ensureAdvCashCheckbox();
+    const cb = document.getElementById('invAdvCash');
+    if (!cb) return;
+    const chk = dbQuery(`
+      SELECT 1 FROM journal_lines jl
+      JOIN journal_entries je ON je.id = jl.journal_entry_id
+      WHERE je.source_type='sales_invoice' AND je.source_id=? AND je.status='posted'
+        AND jl.account_id=? AND jl.credit_minor > 0 AND jl.description LIKE 'سلفة الرعوي%'
+      LIMIT 1
+    `, [invoiceId, accountsMap['1000'] || 0]);
+    cb.checked = !!(chk.ok && chk.rows && chk.rows.length);
+  };
+
+  const _origSaveInvCash = window.saveInvoice;
+  window.saveInvoice = function () {
+    const wasEditId = editingInvoiceId;
+    const gSel = document.getElementById('invGrower');
+    const growerId = gSel ? Number(gSel.value) : 0;
+    const growerName = (gSel && gSel.selectedIndex >= 0) ? (gSel.options[gSel.selectedIndex].textContent || '').trim() : '';
+    const marketExp = toMinor(document.getElementById('invMarketExp')?.value || 0);
+    const advDed = toMinor(document.getElementById('invAdvanceDed')?.value || 0);
+    const isAdvCash = !!document.getElementById('invAdvCash')?.checked;
+    const prevMaxId = Number(dbQuery(`SELECT COALESCE(MAX(id),0) AS m FROM journal_entries`).rows?.[0]?.m || 0);
+
+    _origSaveInvCash();
+
+    if ((marketExp <= 0 && !(advDed > 0 && isAdvCash)) || !accountsMap['1000']) return;
+
+    let je = null;
+    if (wasEditId) {
+      if (editingInvoiceId) return; // فشل التحقق ولم يُحفظ التعديل
+      je = dbQuery(`SELECT id, source_id FROM journal_entries WHERE source_type='sales_invoice' AND source_id=? AND status='posted' ORDER BY id DESC LIMIT 1`, [wasEditId]).rows?.[0];
+    } else {
+      je = dbQuery(`SELECT id, source_id FROM journal_entries WHERE source_type='sales_invoice' AND id > ? AND status='posted' ORDER BY id DESC LIMIT 1`, [prevMaxId]).rows?.[0];
+    }
+    if (!je) return;
+
+    const invNo = dbQuery(`SELECT invoice_no FROM sales_invoices WHERE id=? LIMIT 1`, [je.source_id]).rows?.[0]?.invoice_no || '';
+    const extra = [];
+
+    if (marketExp > 0 && accountsMap['2100']) {
+      const hasExp = dbQuery(`SELECT 1 FROM journal_lines WHERE journal_entry_id=? AND account_id=? AND debit_minor=? LIMIT 1`, [je.id, accountsMap['2100'], marketExp]).rows?.length;
+      if (!hasExp) {
+        const dExp = `مصاريف السوق - ${growerName} (${invNo})`;
+        extra.push({ sql: `INSERT INTO journal_lines (journal_entry_id,account_id,party_id,description,debit_minor,credit_minor) VALUES (?,?,NULL,?,?,0)`, params: [je.id, accountsMap['2100'], dExp, marketExp] });
+        extra.push({ sql: `INSERT INTO journal_lines (journal_entry_id,account_id,party_id,description,debit_minor,credit_minor) VALUES (?,?,NULL,?,0,?)`, params: [je.id, accountsMap['1000'], dExp, marketExp] });
+      }
+    }
+
+    if (advDed > 0 && isAdvCash && accountsMap['1200']) {
+      const hasAdv = dbQuery(`SELECT 1 FROM journal_lines WHERE journal_entry_id=? AND account_id=? AND credit_minor=? AND description LIKE 'سلفة الرعوي%' LIMIT 1`, [je.id, accountsMap['1000'], advDed]).rows?.length;
+      if (!hasAdv) {
+        const dAdv = `سلفة الرعوي - ${growerName} (${invNo})`;
+        extra.push({ sql: `INSERT INTO journal_lines (journal_entry_id,account_id,party_id,description,debit_minor,credit_minor) VALUES (?,?,?,?,?,0)`, params: [je.id, accountsMap['1200'], growerId, dAdv, advDed] });
+        extra.push({ sql: `INSERT INTO journal_lines (journal_entry_id,account_id,party_id,description,debit_minor,credit_minor) VALUES (?,?,NULL,?,0,?)`, params: [je.id, accountsMap['1000'], dAdv, advDed] });
+      }
+    }
+
+    if (extra.length) {
+      dbTx(extra);
+      refreshAllViews();
+    }
+  };
 })();
