@@ -700,4 +700,68 @@
       return res;
     };
   }
+  // --- إظهار تفصيل الفاتورة (ريال بريال) داخل كشف حساب الرعوي ---
+  function enrichGrowerStatement() {
+    if (!activeParty || activeParty.party_type === 'buyer') return;
+    const body = document.getElementById('mps-body');
+    if (!body) return;
+
+    const quick = body.querySelector('.mps-quick');
+    if (quick && !body.querySelector('#mps-grower-settle-btn') && typeof window.openReportsScreen === 'function') {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'mps-grower-settle-btn';
+      btn.className = 'btn btn-outline';
+      btn.style.cssText = 'width:100%;margin-bottom:10px;padding:8px;font-size:12px;font-weight:800;border-color:#D4AF37;color:#063523;background:#FBF5E4;';
+      btn.textContent = '🤝 عرض وطباعة التصفية الشاملة للرعوي (ريال بريال)';
+      btn.onclick = () => {
+        const gid = String(activeParty.id);
+        closeStatementModal();
+        window.openReportsScreen();
+        if (typeof window.openReportView === 'function') window.openReportView('grower_settlement');
+        if (typeof window._mprPickGrower === 'function') window._mprPickGrower(gid);
+      };
+      quick.parentNode.insertBefore(btn, quick.nextSibling);
+    }
+
+    body.querySelectorAll('.mps-tx').forEach(card => {
+      if (card.dataset.mpEnriched) return;
+      const oc = card.getAttribute('onclick') || '';
+      const m = oc.match(/'sales_invoice'\s*,\s*(\d+)/);
+      if (!m) return;
+      card.dataset.mpEnriched = '1';
+      const invId = Number(m[1]);
+      if (!invId) return;
+
+      const r = dbQuery(`
+        SELECT COALESCE(SUM(gross_amount_minor),0) AS g,
+               COALESCE(SUM(commission_amount_minor),0) AS c,
+               COALESCE(SUM(market_expense_minor),0) AS e,
+               COALESCE(SUM(grower_advance_deduction_minor),0) AS a,
+               COALESCE(SUM(net_grower_due_minor),0) AS n,
+               (SELECT notes FROM sales_invoices WHERE id=?) AS notes
+        FROM sales_lines WHERE invoice_id=?
+      `, [invId, invId]).rows?.[0];
+      if (!r || !Number(r.g)) return;
+
+      const mid = card.querySelector('.mps-tx-mid');
+      if (!mid) return;
+      const parts = [`المبيع: <b>${fmt(r.g)}</b>`];
+      if (Number(r.c) > 0) parts.push(`الصلحة: <b style="color:#B45309">-${fmt(r.c)}</b>`);
+      if (Number(r.e) > 0) parts.push(`م.السوق: <b style="color:#B3261E">-${fmt(r.e)}</b>`);
+      if (Number(r.a) > 0) parts.push(`دفعة: <b style="color:#0284C7">-${fmt(r.a)}</b>`);
+      parts.push(`الصافي: <b style="color:#0E7A4D">${fmt(r.n)}</b>`);
+
+      const strip = document.createElement('div');
+      strip.style.cssText = 'margin-top:5px;padding:4px 6px;background:#FBF9F5;border:1px dashed #D8D2C5;border-radius:7px;font-size:9.8px;line-height:1.55;color:#3B4C44;';
+      strip.innerHTML = parts.join(' <span style="color:#CCC">|</span> ') + (r.notes ? `<div style="color:#0A4D34;margin-top:2px">البيان: ${esc(r.notes)}</div>` : '');
+      mid.appendChild(strip);
+    });
+  }
+
+  const _origRenderStmt = renderStatement;
+  renderStatement = function () {
+    _origRenderStmt();
+    enrichGrowerStatement();
+  };
 })();
