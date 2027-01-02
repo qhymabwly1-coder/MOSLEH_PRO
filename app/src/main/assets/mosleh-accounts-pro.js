@@ -659,4 +659,45 @@
   };
 
   setTimeout(() => { if (activeTab === 'parties') loadParties(true); }, 250);
+  // --- إظهار نافذة التفاصيل والتعديل فوق كشف الحساب والتقارير ---
+  function bringModalToFront() {
+    const body = document.getElementById('modalBody');
+    if (!body) return;
+    let el = body;
+    while (el && el !== document.body) {
+      if (getComputedStyle(el).position === 'fixed') el.style.zIndex = '99995';
+      el = el.parentElement;
+    }
+    const toastEl = document.getElementById('toast');
+    if (toastEl) toastEl.style.zIndex = '99999';
+  }
+
+  const _origOpenModal = window.openModal;
+  if (typeof _origOpenModal === 'function') {
+    window.openModal = function () {
+      const res = _origOpenModal.apply(this, arguments);
+      bringModalToFront();
+      setTimeout(bringModalToFront, 20);
+      return res;
+    };
+  }
+
+  const _origEditInv = window.openEditInvoice;
+  if (typeof _origEditInv === 'function') {
+    window.openEditInvoice = function () {
+      closeStatementModal();
+      const rep = document.getElementById('screen-reports');
+      if (rep) rep.style.display = 'none';
+      return _origEditInv.apply(this, arguments);
+    };
+  }
+
+  const _origVoucherDet = window.openVoucherDetails;
+  if (typeof _origVoucherDet === 'function') {
+    window.openVoucherDetails = function (st, sid, eid) {
+      const res = _origVoucherDet(st === 'grower_advance' ? 'advance' : st, sid, eid);
+      bringModalToFront();
+      return res;
+    };
+  }
 })();
