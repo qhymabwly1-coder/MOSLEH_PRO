@@ -988,4 +988,67 @@
       toast('تم نسخ النص للمشاركة');
     }
   }
+  const _origOpenRep = window.openReportsScreen;
+  window.openReportsScreen = function () {
+    let scr = document.getElementById('screen-reports');
+    if (!scr) {
+      scr = document.createElement('div');
+      scr.id = 'screen-reports';
+      scr.style.cssText = 'position:fixed;inset:0;z-index:99960;background:#FBF9F5;display:none;flex-direction:column;';
+      document.body.appendChild(scr);
+    }
+    scr.style.display = 'flex';
+    _origOpenRep();
+    const backBtn = document.getElementById('mpr-back');
+    if (backBtn) {
+      backBtn.style.display = 'inline-flex';
+      backBtn.textContent = '✕ إغلاق';
+      backBtn.onclick = () => {
+        if (currentReportId === 'dashboard') scr.style.display = 'none';
+        else { currentReportId = 'dashboard'; renderActiveReport(); }
+      };
+    }
+  };
+
+  const _origRenderRep = renderActiveReport;
+  renderActiveReport = function () {
+    _origRenderRep();
+    const backBtn = document.getElementById('mpr-back');
+    if (backBtn) {
+      backBtn.style.display = 'inline-flex';
+      backBtn.textContent = currentReportId === 'dashboard' ? '✕ إغلاق' : '→ رجوع';
+    }
+  };
+
+  function injectReportsBtn() {
+    ['screen-home', 'screen-more'].forEach(id => {
+      const parent = document.getElementById(id);
+      if (!parent || parent.querySelector('.mpr-entry-btn')) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-gold mpr-entry-btn';
+      btn.style.cssText = 'width:100%;margin:10px 0;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;';
+      btn.innerHTML = '📊 مركز التقارير المالية';
+      btn.onclick = window.openReportsScreen;
+      const ref = id === 'screen-home' ? parent.querySelector('#recentActivity') : null;
+      if (ref && ref.parentNode) ref.parentNode.insertBefore(btn, ref);
+      else parent.prepend(btn);
+    });
+  }
+
+  const _origLoadMore = window.loadMoreScreen;
+  window.loadMoreScreen = function () { if (_origLoadMore) _origLoadMore(); injectReportsBtn(); };
+  const _origLoadDashRep = window.loadDashboard;
+  window.loadDashboard = function () { if (_origLoadDashRep) _origLoadDashRep(); injectReportsBtn(); };
+  const _origBackRep = window.goHomeFromAndroidBack;
+  window.goHomeFromAndroidBack = function () {
+    const scr = document.getElementById('screen-reports');
+    if (scr && scr.style.display === 'flex') {
+      if (currentReportId === 'dashboard') scr.style.display = 'none';
+      else { currentReportId = 'dashboard'; renderActiveReport(); }
+      return;
+    }
+    if (_origBackRep) _origBackRep();
+  };
+  setTimeout(injectReportsBtn, 400);
 })();
