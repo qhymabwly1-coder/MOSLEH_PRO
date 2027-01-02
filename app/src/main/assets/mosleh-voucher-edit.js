@@ -528,4 +528,130 @@
       refreshAllViews();
     }
   };
+  // --- 8. توحيد مسمى «دفعة من الحساب» + زر دفع كامل الصافي ---
+  const MP_LABEL_RULES = [
+    [/تقرير سلف الرعاة/g, 'تقرير دفعات الرعاة'],
+    [/سلفة الرعوي/g, 'دفعة من الحساب'],
+    [/سلفة رعوي/g, 'دفعة من الحساب'],
+    [/سلفة نقدية/g, 'دفعة نقدية'],
+    [/سلف الرعاة/g, 'دفعات الرعاة'],
+    [/سلف مستردة/g, 'دفعات مخصومة'],
+    [/سلف متبقية/g, 'دفعات متبقية'],
+    [/خصم السلفة/g, 'دفعة من الحساب'],
+    [/خصم سلفة/g, 'دفعة من الحساب'],
+    [/استرداد سلفة/g, 'خصم دفعة سابقة'],
+    [/صرف سلفة/g, 'صرف دفعة'],
+    [/مبلغ السلفة/g, 'مبلغ الدفعة'],
+    [/سلف ممنوحة/g, 'دفعات مصروفة'],
+    [/رصيد السلف/g, 'رصيد الدفعات']
+  ];
+
+  function fixArabicTerms(str) {
+    if (!str || typeof str !== 'string') return str;
+    let out = str;
+    for (let i = 0; i < MP_LABEL_RULES.length; i++) out = out.replace(MP_LABEL_RULES[i][0], MP_LABEL_RULES[i][1]);
+    return out;
+  }
+
+  function replaceDomTerms(root) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const p = node.parentNode;
+      if (!p || p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || p.nodeName === 'TEXTAREA') continue;
+      const val = node.nodeValue;
+      if (val && val.indexOf('سلف') !== -1) {
+        const next = fixArabicTerms(val);
+        if (next !== val) node.nodeValue = next;
+      }
+    }
+  }
+
+  function enhanceAdvanceField() {
+    const inp = document.getElementById('invAdvanceDed');
+    if (!inp) return;
+    const cb = document.getElementById('invAdvCash');
+    if (cb && cb.nextElementSibling) {
+      cb.nextElementSibling.textContent = 'صُرفت نقداً من الصندوق الآن (ألغِ التحديد إذا كانت دفعة سابقة)';
+    }
+    if (!document.getElementById('invPayFullBtn')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'invPayFullBtn';
+      btn.className = 'btn btn-outline';
+      btn.style.cssText = 'margin-top:6px;padding:6px 10px;font-size:11.5px;font-weight:800;border-color:#0A4D34;color:#0A4D34;width:100%;';
+      btn.textContent = '💵 دفع كامل صافي الفاتورة للرعوي';
+      btn.onclick = () => {
+        let gross = 0;
+        document.querySelectorAll('#invLinesBody tr').forEach(tr => {
+          const q = parseFloat(tr.querySelector('.ln-qty')?.value) || 0;
+          const pr = toMinor(tr.querySelector('.ln-price')?.value || 0);
+          if (q > 0 && pr > 0) gross += Math.round(q * pr);
+        });
+        const rate = parseFloat(document.getElementById('invCommRate')?.value) || 0;
+        const comm = Math.round(gross * (rate / 100));
+        const exp = toMinor(document.getElementById('invMarketExp')?.value || 0);
+        const net = Math.max(0, gross - comm - exp);
+        inp.value = net;
+        if (cb) cb.checked = true;
+        if (typeof recalcInvoice === 'function') recalcInvoice();
+      };
+      inp.parentNode.appendChild(btn);
+    }
+  }
+
+  const _origNewInvTerm = window.openNewInvoice;
+  window.openNewInvoice = function () {
+    _origNewInvTerm();
+    enhanceAdvanceField();
+    const cb = document.getElementById('invAdvCash');
+    if (cb) cb.checked = true;
+    replaceDomTerms(document.getElementById('screen-new-invoice'));
+  };
+
+  const _origEditInvTerm = window.openEditInvoice;
+  window.openEditInvoice = function (invoiceId) {
+    _origEditInvTerm(invoiceId);
+    enhanceAdvanceField();
+    const cb = document.getElementById('invAdvCash');
+    if (cb) {
+      const chk = dbQuery(`
+        SELECT 1 FROM journal_lines jl JOIN journal_entries je ON je.id = jl.journal_entry_id
+        WHERE je.source_type='sales_invoice' AND je.source_id=? AND je.status='posted'
+          AND jl.account_id=? AND jl.credit_minor > 0
+          AND (jl.description LIKE 'سلفة الرعوي%' OR jl.description LIKE 'دفعة من الحساب%')
+        LIMIT 1
+      `, [invoiceId, accountsMap['1000'] || 0]);
+      cb.checked = !!(chk.ok && chk.rows && chk.rows.length);
+    }
+    replaceDomTerms(document.getElementById('screen-new-invoice'));
+  };
+
+  const _origSaveInvTerm = window.saveInvoice;
+  window.saveInvoice = function () {
+    _origSaveInvTerm();
+    if (typeof dbExec === 'function') {
+      dbExec("UPDATE journal_lines SET description = REPLACE(description, 'سلفة الرعوي', 'دفعة من الحساب') WHERE description LIKE 'سلفة الرعوي%'");
+      dbExec("UPDATE journal_lines SET description = REPLACE(description, 'سلفة رعوي', 'دفعة من الحساب') WHERE description LIKE 'سلفة رعوي%'");
+    }
+  };
+
+  if (window.MoslehDB && typeof window.MoslehDB.printHtml === 'function') {
+    const _origPrint = window.MoslehDB.printHtml.bind(window.MoslehDB);
+    window.MoslehDB.printHtml = (html, job) => _origPrint(fixArabicTerms(html), fixArabicTerms(job));
+  }
+
+  setTimeout(() => {
+    if (typeof dbExec === 'function') {
+      dbExec("UPDATE accounting_accounts SET account_name = 'دفعات الرعاة من الحساب' WHERE account_code = '1200' AND account_name LIKE '%سلف%'");
+    }
+    replaceDomTerms(document.body);
+    new MutationObserver(muts => {
+      muts.forEach(m => m.addedNodes.forEach(n => {
+        if (n.nodeType === 1) replaceDomTerms(n);
+        else if (n.nodeType === 3 && n.nodeValue && n.nodeValue.indexOf('سلف') !== -1) n.nodeValue = fixArabicTerms(n.nodeValue);
+      }));
+    }).observe(document.body, { childList: true, subtree: true });
+  }, 500);
 })();
